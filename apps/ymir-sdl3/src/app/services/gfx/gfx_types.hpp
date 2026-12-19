@@ -27,7 +27,10 @@ enum class Backend {
 inline constexpr Backend kGraphicsBackends[] = {
     Backend::Null,
 #if YMIR_PLATFORM_HAS_DIRECT3D
-    Backend::Direct3D11,  Backend::Direct3D12,
+    #ifdef YMIR_ENABLE_UNIMPL_GFX_BACKENDS // TODO: remove this guard when implemented
+    Backend::Direct3D11,
+    #endif
+    Backend::Direct3D12,
 #endif
 #if YMIR_PLATFORM_HAS_METAL
     Backend::Metal,
@@ -108,7 +111,7 @@ struct Adapter {
 enum class PresentMode {
     VSync,    ///< Enqueues all frames and synchronizes to vertical retrace.
     Mailbox,  ///< Stores in a mailbox the latest frame to be presented. May or may not synchronize to vertical retrace.
-    Adaptive, ///< Adjusts display refresh rate to match presentation speed (variable refresh rate).
+    Adaptive, ///< Presents frames without synchronization while enabling VRR on supported displays.
     NoSync,   ///< Presents frames without synchronization.
 };
 
@@ -202,6 +205,9 @@ enum class TextureFilterMode {
 /// This ID is immutable for the lifetime of the texture, even when resized.
 using TextureID = uintptr_t;
 
+/// @brief Sentinel value representing an invalid texture ID.
+inline constexpr TextureID kInvalidTextureID = -1;
+
 /// @brief Texture format specifications.
 struct Texture2DSpec {
     /// @brief Width of the texture.
@@ -221,6 +227,18 @@ struct Texture2DSpec {
 
     /// @brief Texture name, for graphics debugging tools.
     std::string name;
+};
+
+/// @brief Specifications for a display texture.
+struct DisplayTextureSpec {
+    /// @brief The texture's identifier.
+    TextureID id;
+
+    /// @brief The width of the display contained in the texture.
+    uint32 width;
+
+    /// @brief The height of the display contained in the texture.
+    uint32 height;
 };
 
 } // namespace app::gfx

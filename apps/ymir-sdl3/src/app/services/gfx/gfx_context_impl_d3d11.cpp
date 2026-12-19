@@ -101,6 +101,27 @@ util::VoidResult<> Direct3D11GraphicsContext::DrawTextureRotated(TextureID id, c
     return util::ErrorMessage{"Unimplemented"};
 }
 
+std::optional<DisplayTextureSpec> Direct3D11GraphicsContext::AcquireCurrentDisplayOutputTexture() {
+    // TODO: find and update index of the latest complete display output texture, emit transition to copy destination
+    // barrier and return its texture ID, width and height
+    return std::nullopt;
+}
+
+void Direct3D11GraphicsContext::ReleaseCurrentDisplayOutputTexture() {
+    // TODO: if the display texture was previously acquired, emit a transition to pixel shading barrier and mark as
+    // released
+}
+
+void Direct3D11GraphicsContext::ResetDisplayOutputTextures() {
+    // TODO: clear display texture state
+}
+
+util::ValueResult<size_t> Direct3D11GraphicsContext::DownloadDisplayOutputTexture(void *buffer, size_t size) {
+    // TODO: if using hardware renderer, copy latest display output texture to buffer and return number of bytes copied.
+    // Return 0 if using software renderer.
+    return util::ErrorMessage{"Unimplemented"};
+}
+
 util::VoidResult<> Direct3D11GraphicsContext::SetPresentMode(PresentMode mode) {
     // TODO: set presentation mode
     return util::ErrorMessage{"Unimplemented"};

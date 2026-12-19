@@ -2,6 +2,8 @@
 
 #include "gfx_context_spec_d3d12.hpp"
 
+#include "gfx_texture_id_manager.hpp"
+
 #include <ymir/gpu/d3d12/d3d12_debug.hpp>
 #include <ymir/gpu/d3d12/d3d12_descriptor_heap.hpp>
 #include <ymir/gpu/d3d12/d3d12_descriptor_heap_allocator.hpp>
@@ -14,6 +16,8 @@
 
 #include <ymir/gpu/shaders/gpu_shaders.hpp>
 
+#include <ymir/hw/vdp/vdp_defs.hpp>
+
 #include <ymir/util/string.hpp>
 
 #include <backends/imgui_impl_dx12.h>
@@ -21,14 +25,13 @@
 
 #include <d3d12.h>
 
-#include <wil/com.h>
-
 #include <fmt/format.h>
 
 #include <cmrc/cmrc.hpp>
 CMRC_DECLARE(ymir_sdl3_shaders);
 
 #include <array>
+#include <atomic>
 #include <deque>
 #include <unordered_map>
 
@@ -97,7 +100,7 @@ struct Direct3D12GraphicsContext::Impl {
         D3D12Resource renderTarget;
         D3D12CommandAllocator cmdAlloc;
         UINT64 fenceValue;
-        Descriptor rtvDesc;
+        DescriptorRange rtvDesc;
     };
 
     D3D12Device device;
@@ -133,8 +136,8 @@ struct Direct3D12GraphicsContext::Impl {
     D3D12_VIEWPORT viewport;
     D3D12_RECT scissorRect;
 
-    Descriptor smpNearest;
-    Descriptor smpLinear;
+    DescriptorRange smpNearest;
+    DescriptorRange smpLinear;
 
     D3D12Resource vertexBuffer;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
@@ -157,9 +160,10 @@ struct Direct3D12GraphicsContext::Impl {
         D3D12Resource resource;
         std::array<D3D12Resource, kFrameCount> stagingBuffers;
         std::array<void *, kFrameCount> stagingBuffersData;
+        bool isReserved; // reserved for display textures
 
-        Descriptor srvDesc;
-        Descriptor rtvDesc; // only valid for TextureAccess::RenderTarget
+        DescriptorRange srvDesc;
+        DescriptorRange rtvDesc; // only valid for TextureAccess::RenderTarget
 
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
         UINT numRows;
@@ -173,7 +177,7 @@ struct Direct3D12GraphicsContext::Impl {
         std::array<D3D12Resource, kFrameCount> stagingBuffers;
         UINT srvIndex;
         UINT rtvIndex;
-        UINT64 targetFenceVance;
+        UINT64 targetFenceValue;
         bool isRenderTarget;
 
         void Destroy(DescriptorHeapAllocator &resourceHeapAlloc, DescriptorHeapAllocator &rtvHeapAlloc) {
@@ -189,8 +193,34 @@ struct Direct3D12GraphicsContext::Impl {
         }
     };
 
+    TextureIDManager texIDMgr;
+
     std::unordered_map<TextureID, TextureInstance> textures;
     std::deque<TextureToDelete> texturesToDelete;
+
+    struct DisplayFrameContext {
+        TextureID textureID;
+        D3D12Resource readbackTexture;
+        void *readbackTexturePtr = nullptr;
+        size_t readbackTextureSize = 0;
+
+        uint32 width;
+        uint32 height;
+
+        std::atomic<ID3D12Fence *> computeFence; // Compute fence to be waited on
+        std::atomic<UINT64> computeFenceValue;   // Value to wait for
+        std::atomic<UINT64> graphicsFenceValue;  // Graphics fence value on which this frame is being used
+        UINT64 lastComputeFenceValue = 0;
+    };
+    std::array<DisplayFrameContext, kFrameCount + 1> displayFrames;
+
+    static constexpr size_t kInvalidFrameIndex = -1;
+
+    // Index of next display frame for the VDP compute renderer to draw into
+    size_t computeDisplayFrame = 0;
+
+    // Index of the display frame containing the latest rendered graphics
+    size_t graphicsDisplayFrame = kInvalidFrameIndex;
 
     // -------------------------------------------------------------------------
 
@@ -309,28 +339,24 @@ struct Direct3D12GraphicsContext::Impl {
         }
 
         // Create frame resources
-        {
-            // Create a RTV for each frame
-            for (UINT n = 0; n < kFrameCount; n++) {
-                ID3D12Resource *resource;
-                if (FAILED(swapchain->GetBuffer(n, IID_PPV_ARGS(&resource)))) {
-                    return util::ErrorMessage{fmt::format("Failed to get swapchain buffer {}", n)};
-                }
-                if (FAILED(frames[n].cmdAlloc.Create(device, D3D12_COMMAND_LIST_TYPE_DIRECT))) {
-                    return util::ErrorMessage{
-                        fmt::format("Failed to create command allocator for swapchain frame #{}", n)};
-                }
-                Descriptor &rtvDesc = frames[n].rtvDesc;
-                if (!rtvHeapAlloc.Allocate(rtvDesc.cpuHandle, rtvDesc.gpuHandle, rtvDesc.index)) {
-                    return util::ErrorMessage{fmt::format("Failed to allocate RTV for swapchain frame #{}", n)};
-                }
-                frames[n].cmdAlloc->SetName(
-                    fmt::format(L"[Ymir-GCtx] Command allocator for swapchain buffer #{}", n).c_str());
-                device->CreateRenderTargetView(resource, nullptr, rtvDesc.cpuHandle);
-                resource->SetName(fmt::format(L"[Ymir-GCtx] Swapchain buffer #{}", n).c_str());
-                frames[n].renderTarget.Attach(resource);
-                frames[n].fenceValue = 1;
+        for (UINT n = 0; n < kFrameCount; n++) {
+            ID3D12Resource *resource;
+            if (FAILED(swapchain->GetBuffer(n, IID_PPV_ARGS(&resource)))) {
+                return util::ErrorMessage{fmt::format("Failed to get swapchain buffer {}", n)};
             }
+            if (FAILED(frames[n].cmdAlloc.Create(device, D3D12_COMMAND_LIST_TYPE_DIRECT))) {
+                return util::ErrorMessage{fmt::format("Failed to create command allocator for swapchain frame #{}", n)};
+            }
+            DescriptorRange &rtvDesc = frames[n].rtvDesc;
+            if (!rtvHeapAlloc.Allocate(rtvDesc)) {
+                return util::ErrorMessage{fmt::format("Failed to allocate RTV for swapchain frame #{}", n)};
+            }
+            frames[n].cmdAlloc->SetName(
+                fmt::format(L"[Ymir-GCtx] Command allocator for swapchain buffer #{}", n).c_str());
+            device->CreateRenderTargetView(resource, nullptr, rtvDesc.cpuHandle);
+            resource->SetName(fmt::format(L"[Ymir-GCtx] Swapchain buffer #{}", n).c_str());
+            frames[n].renderTarget.Attach(resource);
+            frames[n].fenceValue = 1;
         }
 
         // Create command lists
@@ -345,8 +371,89 @@ struct Direct3D12GraphicsContext::Impl {
                                      pipelineStateFrame.GetPointer()))) {
             return util::ErrorMessage{"Failed to create operations command list"};
         }
-        cmdListOps->Close();
         cmdListOps->SetName(L"[Ymir-GCtx] Operations command list");
+
+        // Create display frame resources
+        for (UINT n = 0; n < kFrameCount + 1; n++) {
+            static constexpr DXGI_FORMAT kFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+
+            DisplayFrameContext &frameCtx = displayFrames[n];
+
+            // Create the hardware texture
+            const Texture2DSpec spec{
+                .width = ymir::vdp::kMaxResH,
+                .height = ymir::vdp::kMaxResV,
+                .format = PixelFormat::R8G8B8A8_UNORM,
+                .access = TextureAccess::Static,
+                .filterMode = TextureFilterMode::Nearest,
+                .name = fmt::format("[Ymir-GCtx] Display output #{}", n),
+            };
+            auto textureResult = CreateTexture(spec, true);
+            if (!textureResult) {
+                return util::ErrorMessage{
+                    fmt::format("Failed to create display output #{} texture: {}", n, textureResult.Error().message)};
+            }
+            frameCtx.textureID = texIDMgr.GetNextTextureID();
+            auto [itDispTex, ok] = textures.insert({frameCtx.textureID, textureResult.Value()});
+            assert(ok);
+
+            // Create the readback texture
+            auto builder = frameCtx.readbackTexture.BufferBuilder(itDispTex->second.uploadBufferSize);
+            builder.HeapType(D3D12_HEAP_TYPE_READBACK);
+            builder.InitialState(D3D12_RESOURCE_STATE_COPY_DEST);
+            if (HRESULT hr = builder.BuildCommitted(device); FAILED(hr)) {
+                return util::ErrorMessage{fmt::format(
+                    "Failed to create display output readback texture #{}, error code {:X}", n, (uint32)hr)};
+            }
+            if (HRESULT hr = frameCtx.readbackTexture->Map(0, nullptr, &frameCtx.readbackTexturePtr); FAILED(hr)) {
+                return util::ErrorMessage{
+                    fmt::format("Failed to map display output readback texture #{}, error code {:X}", n, (uint32)hr)};
+            }
+            frameCtx.readbackTextureSize = itDispTex->second.uploadBufferSize;
+            if (!spec.name.empty()) {
+                frameCtx.readbackTexture->SetName(
+                    fmt::format(L"[Ymir-GCtx] Display output readback texture #{}", n).c_str());
+            }
+
+            // Transition hardware texture to COPY_DEST if using enhanced barriers
+            if (auto *enhCmdList = GetCommandListForEnhancedBarriers(cmdListOps)) {
+                D3D12_TEXTURE_BARRIER barrier{
+                    .SyncBefore = D3D12_BARRIER_SYNC_NONE,
+                    .SyncAfter = D3D12_BARRIER_SYNC_NONE,
+                    .AccessBefore = D3D12_BARRIER_ACCESS_NO_ACCESS,
+                    .AccessAfter = D3D12_BARRIER_ACCESS_NO_ACCESS,
+                    .LayoutBefore = D3D12_BARRIER_LAYOUT_COMMON,
+                    .LayoutAfter = D3D12_BARRIER_LAYOUT_COPY_DEST,
+                    .pResource = textures[frameCtx.textureID].resource.GetPointer(),
+                    .Subresources =
+                        {
+                            .IndexOrFirstMipLevel = 0,
+                            .NumMipLevels = 0,
+                            .FirstArraySlice = 0,
+                            .NumArraySlices = 0,
+                            .FirstPlane = 0,
+                            .NumPlanes = 0,
+                        },
+                    .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
+                };
+                const D3D12_BARRIER_GROUP group{
+                    .Type = D3D12_BARRIER_TYPE_TEXTURE,
+                    .NumBarriers = 1,
+                    .pTextureBarriers = &barrier,
+                };
+                enhCmdList->Barrier(1, &group);
+            }
+
+            // These come from the VDP renderer callback
+            frameCtx.computeFence.store(nullptr, std::memory_order_release);
+            frameCtx.computeFenceValue.store(0, std::memory_order_release);
+
+            // This is filled in when requested by the frontend
+            frameCtx.graphicsFenceValue.store(0, std::memory_order_release);
+        }
+
+        computeDisplayFrame = 0;
+        graphicsDisplayFrame = kInvalidFrameIndex;
 
         // Create root signature for texture drawing operations with:
         // [0] descriptor table with one SRV slot for the texture to draw
@@ -368,10 +475,10 @@ struct Direct3D12GraphicsContext::Impl {
         // Create nearest neighbor and linear samplers
         {
             // Allocate descriptors
-            if (!samplerHeapAlloc.Allocate(smpNearest.cpuHandle, smpNearest.gpuHandle, smpNearest.index)) {
+            if (!samplerHeapAlloc.Allocate(smpNearest)) {
                 return util::ErrorMessage{"Could not allocate nearest neighbor sampler descriptor"};
             }
-            if (!samplerHeapAlloc.Allocate(smpLinear.cpuHandle, smpLinear.gpuHandle, smpLinear.index)) {
+            if (!samplerHeapAlloc.Allocate(smpLinear)) {
                 return util::ErrorMessage{"Could not allocate linear sampler descriptor"};
             }
 
@@ -538,11 +645,6 @@ struct Direct3D12GraphicsContext::Impl {
             memcpy(pVertexDataBegin, vertices, sizeof(vertices));
             vertexUploadBuffer->Unmap(0, nullptr);
 
-            // Copy the vertex data to the vertex buffer
-            if (HRESULT hr = cmdListOps->Reset(cmdAllocOps.GetPointer(), pipelineStateFrame.GetPointer()); FAILED(hr)) {
-                return util::ErrorMessage{fmt::format("Failed to reset command list, error code {:X}", (uint32)hr)};
-            }
-
             if (auto *enhCmdList = GetCommandListForEnhancedBarriers(cmdListOps)) {
                 // Indicate that the vertex buffer will be used as copy destination
                 D3D12_BUFFER_BARRIER barrier{
@@ -639,6 +741,7 @@ struct Direct3D12GraphicsContext::Impl {
         samplerHeap.Destroy();
         resourceHeapAlloc.Unbind();
         resourceHeap.Destroy();
+        rtvHeapAlloc.Unbind();
         rtvHeap.Destroy();
         swapchain.Destroy();
         device.Destroy();
@@ -675,8 +778,8 @@ struct Direct3D12GraphicsContext::Impl {
                 if (FAILED(swapchain->GetBuffer(n, IID_PPV_ARGS(&resource)))) {
                     return util::ErrorMessage{fmt::format("Failed to get swapchain buffer {}", n)};
                 }
-                Descriptor &rtvDesc = frames[n].rtvDesc;
-                if (!rtvHeapAlloc.Allocate(rtvDesc.cpuHandle, rtvDesc.gpuHandle, rtvDesc.index)) {
+                DescriptorRange &rtvDesc = frames[n].rtvDesc;
+                if (!rtvHeapAlloc.Allocate(rtvDesc)) {
                     return util::ErrorMessage{fmt::format("Failed to allocate RTV for swapchain frame #{}", n)};
                 }
                 device->CreateRenderTargetView(resource, nullptr, rtvDesc.cpuHandle);
@@ -734,11 +837,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_DISCARD,
             };
@@ -791,11 +894,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
             };
@@ -910,8 +1013,9 @@ struct Direct3D12GraphicsContext::Impl {
         return {};
     }
 
-    util::ValueResult<TextureInstance> CreateTexture(const Texture2DSpec &spec) {
+    util::ValueResult<TextureInstance> CreateTexture(const Texture2DSpec &spec, bool reserved) {
         TextureInstance texture;
+        texture.isReserved = reserved;
 
         const bool isRenderTarget = spec.access == TextureAccess::RenderTarget;
 
@@ -936,28 +1040,30 @@ struct Direct3D12GraphicsContext::Impl {
                                       &texture.uploadBufferSize);
         texture.rowPitch = PixelFormatUnitSize(spec.format) * spec.width;
 
-        // In D3D12, textures cannot be directly written to by the CPU - a staging buffer is always needed.
-        // Static and Streaming access modes have identical behavior.
-        // We store one buffer per frame to enable parallel updates.
-        for (int i = 0; i < kFrameCount; ++i) {
-            D3D12Resource &buffer = texture.stagingBuffers[i];
-            auto builder = buffer.BufferBuilder(texture.uploadBufferSize);
-            builder.HeapType(D3D12_HEAP_TYPE_UPLOAD);
-            builder.InitialState(D3D12_RESOURCE_STATE_GENERIC_READ);
-            if (HRESULT hr = builder.BuildCommitted(device); FAILED(hr)) {
-                return util::ErrorMessage{
-                    fmt::format("Could not create texture staging buffer #{}, error code {:X}", i, (uint32)hr)};
-            }
-            if (HRESULT hr = buffer->Map(0, nullptr, &texture.stagingBuffersData[i]); FAILED(hr)) {
-                return util::ErrorMessage{
-                    fmt::format("Could not map texture staging buffer #{}, error code {:X}", i, (uint32)hr)};
-            }
-            if (!spec.name.empty()) {
-                buffer->SetName(fmt::format(L"{} staging buffer #{}", util::StringToWString(spec.name), i).c_str());
+        if (!reserved) {
+            // In D3D12, textures cannot be directly written to by the CPU - a staging buffer is always needed.
+            // Static and Streaming access modes have identical behavior.
+            // We store one buffer per frame to enable parallel updates.
+            for (int i = 0; i < kFrameCount; ++i) {
+                D3D12Resource &buffer = texture.stagingBuffers[i];
+                auto builder = buffer.BufferBuilder(texture.uploadBufferSize);
+                builder.HeapType(D3D12_HEAP_TYPE_UPLOAD);
+                builder.InitialState(D3D12_RESOURCE_STATE_GENERIC_READ);
+                if (HRESULT hr = builder.BuildCommitted(device); FAILED(hr)) {
+                    return util::ErrorMessage{
+                        fmt::format("Could not create texture staging buffer #{}, error code {:X}", i, (uint32)hr)};
+                }
+                if (HRESULT hr = buffer->Map(0, nullptr, &texture.stagingBuffersData[i]); FAILED(hr)) {
+                    return util::ErrorMessage{
+                        fmt::format("Could not map texture staging buffer #{}, error code {:X}", i, (uint32)hr)};
+                }
+                if (!spec.name.empty()) {
+                    buffer->SetName(fmt::format(L"{} staging buffer #{}", util::StringToWString(spec.name), i).c_str());
+                }
             }
         }
 
-        if (!resourceHeapAlloc.Allocate(texture.srvDesc.cpuHandle, texture.srvDesc.gpuHandle, texture.srvDesc.index)) {
+        if (!resourceHeapAlloc.Allocate(texture.srvDesc)) {
             return util::ErrorMessage{"Could not allocate SRV for texture"};
         }
 
@@ -969,7 +1075,7 @@ struct Direct3D12GraphicsContext::Impl {
         device->CreateShaderResourceView(texture.resource.GetPointer(), &srvDesc, texture.srvDesc.cpuHandle);
 
         if (isRenderTarget) {
-            if (!rtvHeapAlloc.Allocate(texture.rtvDesc.cpuHandle, texture.rtvDesc.gpuHandle, texture.rtvDesc.index)) {
+            if (!rtvHeapAlloc.Allocate(texture.rtvDesc)) {
                 return util::ErrorMessage{"Could not allocate RTV for texture"};
             }
 
@@ -995,12 +1101,15 @@ struct Direct3D12GraphicsContext::Impl {
             return util::ErrorMessage{"Texture does not exist"};
         }
         TextureInstance &texture = it->second;
+        if (texture.isReserved) {
+            return util::ErrorMessage{"Cannot resize reserved texture"};
+        }
 
         // First, try creating new texture using the existing texture's specifications
         Texture2DSpec newSpec = texture.spec;
         newSpec.width = width;
         newSpec.height = height;
-        auto createResult = CreateTexture(newSpec);
+        auto createResult = CreateTexture(newSpec, texture.isReserved);
         if (!createResult) {
             return createResult.Error();
         }
@@ -1018,6 +1127,9 @@ struct Direct3D12GraphicsContext::Impl {
             return;
         }
         auto &texture = it->second;
+        if (texture.isReserved) {
+            return;
+        }
         SubmitTextureForDeletion(texture);
         textures.erase(it);
     }
@@ -1027,9 +1139,9 @@ struct Direct3D12GraphicsContext::Impl {
         TextureToDelete &texToDelete = texturesToDelete.emplace_back();
         texToDelete.texture = std::move(texture.resource);
         texToDelete.stagingBuffers.swap(texture.stagingBuffers);
-        texToDelete.srvIndex = texture.srvDesc.index;
-        texToDelete.rtvIndex = texture.rtvDesc.index;
-        texToDelete.targetFenceVance = currFrame.fenceValue + kFrameCount;
+        texToDelete.srvIndex = texture.srvDesc.baseIndex;
+        texToDelete.rtvIndex = texture.rtvDesc.baseIndex;
+        texToDelete.targetFenceValue = currFrame.fenceValue + kFrameCount;
         texToDelete.isRenderTarget = texture.spec.access == TextureAccess::RenderTarget;
     }
 
@@ -1040,7 +1152,7 @@ struct Direct3D12GraphicsContext::Impl {
 
         const FrameContext &currFrame = GetCurrentFrameContext();
         const UINT64 fenceValue = currFrame.fenceValue;
-        while (!texturesToDelete.empty() && (force || texturesToDelete.front().targetFenceVance <= fenceValue)) {
+        while (!texturesToDelete.empty() && (force || texturesToDelete.front().targetFenceValue <= fenceValue)) {
             texturesToDelete.front().Destroy(resourceHeapAlloc, rtvHeapAlloc);
             texturesToDelete.pop_front();
         }
@@ -1069,7 +1181,12 @@ struct Direct3D12GraphicsContext::Impl {
         if (it == textures.end()) {
             return util::ErrorMessage{"Invalid texture ID"};
         }
+
         TextureInstance &texture = it->second;
+        if (texture.isReserved) {
+            return util::ErrorMessage{"Cannot update reserved texture"};
+        }
+
         D3D12Resource &stagingBuffer = texture.stagingBuffers[frameIndex];
         void *stagingBufferData = texture.stagingBuffersData[frameIndex];
 
@@ -1104,11 +1221,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
             };
@@ -1159,11 +1276,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
             };
@@ -1298,11 +1415,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
             };
@@ -1366,11 +1483,11 @@ struct Direct3D12GraphicsContext::Impl {
                 .Subresources =
                     {
                         .IndexOrFirstMipLevel = 0,
-                        .NumMipLevels = 1,
+                        .NumMipLevels = 0,
                         .FirstArraySlice = 0,
-                        .NumArraySlices = 1,
+                        .NumArraySlices = 0,
                         .FirstPlane = 0,
-                        .NumPlanes = 1,
+                        .NumPlanes = 0,
                     },
                 .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
             };
@@ -1410,7 +1527,7 @@ struct Direct3D12GraphicsContext::Impl {
         }
 
         // Select sampler based on texture filtering mode
-        const Descriptor &smpDesc = [&] {
+        const DescriptorRange &smpDesc = [&] {
             switch (instance->spec.filterMode) {
             case TextureFilterMode::Nearest: return smpNearest;
             case TextureFilterMode::Linear: return smpLinear;
@@ -1465,6 +1582,299 @@ struct Direct3D12GraphicsContext::Impl {
 
     const FrameContext &GetCurrentFrameContext() const {
         return frames[frameIndex];
+    }
+
+    size_t GetDisplayFrameIndexForCompute() {
+        const DisplayFrameContext &currFrameCtx = displayFrames[computeDisplayFrame];
+        if (currFrameCtx.computeFence.load(std::memory_order_acquire) == nullptr) {
+            // Never used by compute - context just initialized
+            return computeDisplayFrame;
+        }
+
+        // Go to next frame, skipping all frames taken by graphics right now.
+        // Reuse current frame if they're all taken. (This should never happen, but we implement it as a safeguard.)
+        size_t nextFrameIndex = (computeDisplayFrame + 1) % displayFrames.size();
+        while (true) {
+            if (nextFrameIndex == computeDisplayFrame) {
+                // Looped back to current frame
+                break;
+            }
+            if (fenceFrame.GetCompletedValue() >=
+                displayFrames[nextFrameIndex].graphicsFenceValue.load(std::memory_order_acquire)) {
+                // Not in use by graphics
+                break;
+            }
+            nextFrameIndex = (nextFrameIndex + 1) % displayFrames.size();
+        }
+        computeDisplayFrame = nextFrameIndex;
+        return computeDisplayFrame;
+    }
+
+    ID3D12Resource *GetNextDisplayOutputTexture(ID3D12Fence *fence, uint64 fenceValue, uint32 width, uint32 height) {
+        const size_t nextIndex = GetDisplayFrameIndexForCompute();
+        DisplayFrameContext &frameCtx = displayFrames[nextIndex];
+
+        TextureInstance *texture = GetTexture(frameCtx.textureID);
+        if (texture == nullptr) {
+            return nullptr; // Shouldn't happen
+        }
+
+        frameCtx.computeFence.store(fence, std::memory_order_release);
+        frameCtx.computeFenceValue.store(fenceValue, std::memory_order_release);
+        frameCtx.width = width;
+        frameCtx.height = height;
+        return texture->resource.GetPointer();
+    }
+
+    size_t GetDisplayFrameIndexForGraphics() {
+        UINT64 maxComputeFenceValue;
+        if (graphicsDisplayFrame == kInvalidFrameIndex) {
+            maxComputeFenceValue = 0;
+        } else {
+            maxComputeFenceValue =
+                displayFrames[graphicsDisplayFrame].computeFenceValue.load(std::memory_order_acquire);
+        }
+
+        // Scan the whole array for the latest frame completed in the compute context that's ahead of the last frame
+        // returned in the previous iteration
+        for (size_t i = 0; i < displayFrames.size(); ++i) {
+            const DisplayFrameContext &frameCtx = displayFrames[i];
+            if (frameCtx.computeFence.load(std::memory_order_acquire) == nullptr) {
+                // This frame was never assigned to compute, skip it
+                continue;
+            }
+
+            // Check if the frame is newer
+            const UINT64 fenceValue = frameCtx.computeFenceValue.load(std::memory_order_acquire);
+            if (fenceValue > maxComputeFenceValue) {
+                // Update frame index
+                graphicsDisplayFrame = i;
+                maxComputeFenceValue = fenceValue;
+            }
+        }
+
+        // Compute never rendered a frame
+        if (maxComputeFenceValue == 0) {
+            return displayFrames.size();
+        }
+
+        return graphicsDisplayFrame;
+    }
+
+    std::optional<DisplayTextureSpec> AcquireCurrentDisplayOutputTexture() {
+        // TODO: return changed flag to allow frontend to redraw the frame only if needed
+
+        // Get latest completed frame index
+        const size_t frameIndex = GetDisplayFrameIndexForGraphics();
+        if (frameIndex >= displayFrames.size()) {
+            // No frames were rendered; bail out
+            return std::nullopt;
+        }
+        DisplayFrameContext &frameCtx = displayFrames[frameIndex];
+        frameCtx.graphicsFenceValue = GetCurrentFrameContext().fenceValue;
+
+        TextureInstance *texture = GetTexture(frameCtx.textureID);
+        if (texture == nullptr) {
+            return std::nullopt; // Shouldn't happen
+        }
+
+        const UINT64 computeFenceValue = frameCtx.computeFenceValue.load(std::memory_order_acquire);
+        const bool changed = computeFenceValue != frameCtx.lastComputeFenceValue;
+        frameCtx.lastComputeFenceValue = computeFenceValue;
+
+        // Wait for compute fence
+        assert(frameCtx.computeFence != nullptr);
+        cmdQueue->Wait(frameCtx.computeFence, frameCtx.computeFenceValue);
+
+        // Download texture to readback buffer if changed
+        // TODO: mark dirty, copy on screenshot requests only
+        if (changed) {
+            // Transition texture to copy source
+            if (auto *enhCmdList = GetCommandListForEnhancedBarriers(cmdListFrame)) {
+                D3D12_TEXTURE_BARRIER barrier{
+                    .SyncBefore = D3D12_BARRIER_SYNC_COPY,
+                    .SyncAfter = D3D12_BARRIER_SYNC_COPY,
+                    .AccessBefore = D3D12_BARRIER_ACCESS_COPY_DEST,
+                    .AccessAfter = D3D12_BARRIER_ACCESS_COPY_SOURCE,
+                    .LayoutBefore = D3D12_BARRIER_LAYOUT_COPY_DEST,
+                    .LayoutAfter = D3D12_BARRIER_LAYOUT_COPY_SOURCE,
+                    .pResource = texture->resource.GetPointer(),
+                    .Subresources =
+                        {
+                            .IndexOrFirstMipLevel = 0,
+                            .NumMipLevels = 0,
+                            .FirstArraySlice = 0,
+                            .NumArraySlices = 0,
+                            .FirstPlane = 0,
+                            .NumPlanes = 0,
+                        },
+                    .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
+                };
+                const D3D12_BARRIER_GROUP group{
+                    .Type = D3D12_BARRIER_TYPE_TEXTURE,
+                    .NumBarriers = 1,
+                    .pTextureBarriers = &barrier,
+                };
+                enhCmdList->Barrier(1, &group);
+            } else {
+                D3D12_RESOURCE_BARRIER barrier{
+                    .Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
+                    .Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                    .Transition =
+                        {
+                            .pResource = texture->resource.GetPointer(),
+                            .Subresource = 0,
+                            .StateBefore = D3D12_RESOURCE_STATE_COPY_DEST,
+                            .StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE,
+                        },
+                };
+                cmdListFrame->ResourceBarrier(1, &barrier);
+            }
+
+            // Copy to readback texture
+            D3D12_TEXTURE_COPY_LOCATION srcLocation{
+                .pResource = texture->resource.GetPointer(),
+                .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+                .SubresourceIndex = 0,
+            };
+            D3D12_TEXTURE_COPY_LOCATION dstLocation{
+                .pResource = frameCtx.readbackTexture.GetPointer(),
+                .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                .PlacedFootprint = texture->footprint,
+            };
+            cmdListFrame->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
+        }
+
+        // Transition texture to pixel shading
+        if (auto *enhCmdList = GetCommandListForEnhancedBarriers(cmdListFrame)) {
+            D3D12_TEXTURE_BARRIER barrier{
+                .SyncBefore = D3D12_BARRIER_SYNC_COPY,
+                .SyncAfter = D3D12_BARRIER_SYNC_PIXEL_SHADING,
+                .AccessBefore = changed ? D3D12_BARRIER_ACCESS_COPY_SOURCE : D3D12_BARRIER_ACCESS_COPY_DEST,
+                .AccessAfter = D3D12_BARRIER_ACCESS_COMMON,
+                .LayoutBefore = changed ? D3D12_BARRIER_LAYOUT_COPY_SOURCE : D3D12_BARRIER_LAYOUT_COPY_DEST,
+                .LayoutAfter = D3D12_BARRIER_LAYOUT_COMMON,
+                .pResource = texture->resource.GetPointer(),
+                .Subresources =
+                    {
+                        .IndexOrFirstMipLevel = 0,
+                        .NumMipLevels = 0,
+                        .FirstArraySlice = 0,
+                        .NumArraySlices = 0,
+                        .FirstPlane = 0,
+                        .NumPlanes = 0,
+                    },
+                .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
+            };
+            const D3D12_BARRIER_GROUP group{
+                .Type = D3D12_BARRIER_TYPE_TEXTURE,
+                .NumBarriers = 1,
+                .pTextureBarriers = &barrier,
+            };
+            enhCmdList->Barrier(1, &group);
+        } else {
+            D3D12_RESOURCE_BARRIER barrier{
+                .Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
+                .Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                .Transition =
+                    {
+                        .pResource = texture->resource.GetPointer(),
+                        .Subresource = 0,
+                        .StateBefore = changed ? D3D12_RESOURCE_STATE_COPY_SOURCE : D3D12_RESOURCE_STATE_COPY_DEST,
+                        .StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                    },
+            };
+            cmdListFrame->ResourceBarrier(1, &barrier);
+        }
+
+        return DisplayTextureSpec{
+            .id = frameCtx.textureID,
+            .width = frameCtx.width,
+            .height = frameCtx.height,
+        };
+    }
+
+    void ReleaseCurrentDisplayOutputTexture() {
+        DisplayFrameContext &frameCtx = displayFrames[graphicsDisplayFrame];
+
+        TextureInstance *texture = GetTexture(frameCtx.textureID);
+        if (texture == nullptr) {
+            return; // Shouldn't happen
+        }
+
+        // TODO: emit only if needed
+
+        // Transition texture to copy destination
+        if (auto *enhCmdList = GetCommandListForEnhancedBarriers(cmdListFrame)) {
+            D3D12_TEXTURE_BARRIER barrier{
+                .SyncBefore = D3D12_BARRIER_SYNC_PIXEL_SHADING,
+                .SyncAfter = D3D12_BARRIER_SYNC_COPY,
+                .AccessBefore = D3D12_BARRIER_ACCESS_COMMON,
+                .AccessAfter = D3D12_BARRIER_ACCESS_COPY_DEST,
+                .LayoutBefore = D3D12_BARRIER_LAYOUT_COMMON,
+                .LayoutAfter = D3D12_BARRIER_LAYOUT_COPY_DEST,
+                .pResource = texture->resource.GetPointer(),
+                .Subresources =
+                    {
+                        .IndexOrFirstMipLevel = 0,
+                        .NumMipLevels = 0,
+                        .FirstArraySlice = 0,
+                        .NumArraySlices = 0,
+                        .FirstPlane = 0,
+                        .NumPlanes = 0,
+                    },
+                .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
+            };
+            const D3D12_BARRIER_GROUP group{
+                .Type = D3D12_BARRIER_TYPE_TEXTURE,
+                .NumBarriers = 1,
+                .pTextureBarriers = &barrier,
+            };
+            enhCmdList->Barrier(1, &group);
+        } else {
+            D3D12_RESOURCE_BARRIER barrier{
+                .Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
+                .Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                .Transition =
+                    {
+                        .pResource = texture->resource.GetPointer(),
+                        .Subresource = 0,
+                        .StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                        .StateAfter = D3D12_RESOURCE_STATE_COPY_DEST,
+                    },
+            };
+            cmdListFrame->ResourceBarrier(1, &barrier);
+        }
+    }
+
+    void ResetDisplayOutputTextures() {
+        WaitForGPU();
+
+        for (DisplayFrameContext &frameCtx : displayFrames) {
+            frameCtx.computeFence.store(nullptr, std::memory_order_release);
+            frameCtx.computeFenceValue.store(0, std::memory_order_release);
+            frameCtx.graphicsFenceValue.store(0, std::memory_order_release);
+        }
+        computeDisplayFrame = 0;
+        graphicsDisplayFrame = kInvalidFrameIndex;
+    }
+
+    util::ValueResult<size_t> DownloadDisplayOutputTexture(void *buffer, size_t size) {
+        if (graphicsDisplayFrame == kInvalidFrameIndex) {
+            // No frames were copied; nothing to download.
+            // Either we're using the software renderer, or the hardware renderer never rendered a frame.
+            return 0;
+        }
+
+        const DisplayFrameContext &frameCtx = displayFrames[graphicsDisplayFrame];
+
+        // Wait until the latest frame for which we have a display is fully processed
+        fenceFrame.Wait(INFINITE, frameCtx.graphicsFenceValue);
+
+        // Copy buffer
+        const size_t copySize = std::min(size, frameCtx.readbackTextureSize);
+        memcpy(buffer, frameCtx.readbackTexturePtr, copySize);
+        return copySize;
     }
 };
 
@@ -1529,8 +1939,10 @@ bool Direct3D12GraphicsContext::ImGuiInit() {
     initInfo.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo *info, D3D12_CPU_DESCRIPTOR_HANDLE *out_cpu_handle,
                                        D3D12_GPU_DESCRIPTOR_HANDLE *out_gpu_handle) {
         auto &impl = *static_cast<Impl *>(info->UserData);
-        UINT index;
-        impl.resourceHeapAlloc.Allocate(*out_cpu_handle, *out_gpu_handle, index);
+        DescriptorRange range{};
+        impl.resourceHeapAlloc.Allocate(range);
+        *out_cpu_handle = range.cpuHandle;
+        *out_gpu_handle = range.gpuHandle;
     };
     initInfo.SrvDescriptorFreeFn = [](ImGui_ImplDX12_InitInfo *info, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle,
                                       D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle) {
@@ -1567,12 +1979,12 @@ void Direct3D12GraphicsContext::ImGuiRenderFrame() {
 }
 
 util::ValueResult<TextureID> Direct3D12GraphicsContext::CreateTexture(const Texture2DSpec &spec) {
-    auto result = m_impl->CreateTexture(spec);
+    auto result = m_impl->CreateTexture(spec, false);
     if (!result) {
         return result.Error();
     }
 
-    const TextureID id = GetNextTextureID();
+    const TextureID id = m_impl->texIDMgr.GetNextTextureID();
     m_impl->textures[id] = std::move(result.Value());
 
     return id;
@@ -1613,6 +2025,22 @@ util::VoidResult<> Direct3D12GraphicsContext::DrawTextureRotated(TextureID id, c
     return m_impl->DrawTextureRotated(id, srcRect, dstRect, rotAngle, rotPivot);
 }
 
+std::optional<DisplayTextureSpec> Direct3D12GraphicsContext::AcquireCurrentDisplayOutputTexture() {
+    return m_impl->AcquireCurrentDisplayOutputTexture();
+}
+
+void Direct3D12GraphicsContext::ReleaseCurrentDisplayOutputTexture() {
+    m_impl->ReleaseCurrentDisplayOutputTexture();
+}
+
+void Direct3D12GraphicsContext::ResetDisplayOutputTextures() {
+    m_impl->ResetDisplayOutputTextures();
+}
+
+util::ValueResult<size_t> Direct3D12GraphicsContext::DownloadDisplayOutputTexture(void *buffer, size_t size) {
+    return m_impl->DownloadDisplayOutputTexture(buffer, size);
+}
+
 util::VoidResult<> Direct3D12GraphicsContext::SetPresentMode(PresentMode mode) {
     m_impl->presentMode = mode;
     return {};
@@ -1624,6 +2052,11 @@ util::ValueResult<PresentResult> Direct3D12GraphicsContext::Present() {
 
 ID3D12Device *Direct3D12GraphicsContext::GetDevice() const {
     return m_impl->device.GetPointer();
+}
+
+ID3D12Resource *Direct3D12GraphicsContext::GetNextDisplayOutputTexture(ID3D12Fence *fence, uint64 fenceValue,
+                                                                       uint32 width, uint32 height) {
+    return m_impl->GetNextDisplayOutputTexture(fence, fenceValue, width, height);
 }
 
 } // namespace app::gfx

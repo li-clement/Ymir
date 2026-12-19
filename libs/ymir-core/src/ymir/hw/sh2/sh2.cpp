@@ -460,19 +460,32 @@ FLATTEN uint64 SH2::Advance(uint64 cycles, uint64 spilloverCycles) {
         // TODO: choose between interpreter (cached or uncached) and JIT recompiler
         m_cyclesExecuted += InterpretNext<debug, emulateCache>();
 
-        // If PC is not in any of these places, something went horribly wrong
-
-        // Address bits 28 and 27 are disconnected and games generally don't use these mirrors.
-        // Might not always be horribly wrong, but is highly likely to be a bad jump.
-        // Unaligned addresses (bit 0 set) are a sign of potential memory corruption.
-        YMIR_DEV_ASSERT((PC & 0x18000001) == 0);
-        // PC should be in the cached and uncached spaces or the cache data array areas.
-        // Anywhere else is highly suspicious or outright forbidden by the CPU.
-        YMIR_DEV_ASSERT((PC >> 29u) == 0b000 || (PC >> 29u) == 0b001 || (PC >> 29u) == 0b100 || (PC >> 29u) == 0b101 ||
-                        (PC >> 29u) == 0b110);
-
-        // Check for breakpoints and watchpoints in debug tracing mode
+        // Check for breakpoints and watchpoints and validate PC in debug tracing mode
         if constexpr (debug) {
+            // If PC is not in any of these places, something went horribly wrong
+
+            // Unaligned addresses (bit 0 set) are a sign of potential memory corruption.
+            const bool pcUnaligned = (PC & 1) != 0;
+
+            if (pcUnaligned) {
+                m_debugBreakMgr->SignalDebugBreak(debug::DebugBreakInfo::SH2UnalignedPC(IsMaster(), PC));
+                break;
+            }
+
+            // Address bits 28 and 27 are disconnected and games generally don't use these mirrors.
+            // Might not always be horribly wrong, but is highly likely to be a bad jump.
+            const bool pcInUnusedMirrors = (PC & 0x18000000) != 0;
+
+            // PC should be in the cached and uncached spaces or the cache data array areas.
+            // Anywhere else is highly suspicious or outright forbidden by the CPU.
+            const bool pcInIllegalArea = (PC >> 29u) != 0b000 && (PC >> 29u) != 0b001 && (PC >> 29u) != 0b100 &&
+                                         (PC >> 29u) != 0b101 && (PC >> 29u) != 0b110;
+
+            if (pcInUnusedMirrors || pcInIllegalArea) {
+                m_debugBreakMgr->SignalDebugBreak(debug::DebugBreakInfo::SH2IllegalPC(IsMaster(), PC));
+                break;
+            }
+
             if (m_debugBreakMgr) {
                 if (CheckBreakpoint()) {
                     break;
@@ -871,7 +884,7 @@ FLATTEN FORCE_INLINE uint16 SH2::FetchInstruction(uint32 address) {
 
 template <bool emulateCache>
 FLATTEN FORCE_INLINE void SH2::RefillPipeline() {
-    m_fetchedOpcodes = MemRead<uint32, true, false, emulateCache>(PC);
+    m_fetchedOpcodes = MemRead<uint32, true, false, emulateCache>(PC & ~3u);
 }
 
 template <bool emulateCache>
@@ -1131,8 +1144,8 @@ FORCE_INLINE_EX uint8 SH2::OnChipRegReadByte(uint32 address) {
     case 0x9E: [[fallthrough]];
     case 0x9F: return m_cache.ReadCCR();
 
-    case 0xE0: return OnChipRegReadWord<peek>(address) >> 8u;
-    case 0xE1: return OnChipRegReadWord<peek>(address & ~1) >> 0u;
+    case 0xE0: return INTC.ReadICR() >> 8u;
+    case 0xE1: return INTC.ReadICR() >> 0u;
     case 0xE2: return (INTC.GetLevel(InterruptSource::DIVU_OVFI) << 4u) | INTC.GetLevel(InterruptSource::DMAC0_XferEnd);
     case 0xE3: return INTC.GetLevel(InterruptSource::WDT_ITI) << 4u;
     case 0xE4: return INTC.GetVector(InterruptSource::WDT_ITI);
@@ -1168,6 +1181,7 @@ FORCE_INLINE_EX uint16 SH2::OnChipRegReadWord(uint32 address) {
 
         case 0xE0: return INTC.ReadICR();
         }
+
         if constexpr (peek) {
             uint16 value = OnChipRegReadByte<peek>(address + 0) << 8u;
             value |= OnChipRegReadByte<peek>(address + 1) << 0u;
@@ -1523,20 +1537,20 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteByte(uint32 address, uint8 value) {
 template <bool poke, bool debug, bool emulateCache>
 FORCE_INLINE_EX void SH2::OnChipRegWriteWord(uint32 address, uint16 value) {
     switch (address) {
-    case 0x60:
-    case 0x61:
-    case 0x62:
-    case 0x63:
-    case 0x64:
-    case 0x65:
-    case 0x66:
-    case 0x67:
-    case 0x68:
-    case 0x69:
+    case 0x60: [[fallthrough]];
+    case 0x61: [[fallthrough]];
+    case 0x62: [[fallthrough]];
+    case 0x63: [[fallthrough]];
+    case 0x64: [[fallthrough]];
+    case 0x65: [[fallthrough]];
+    case 0x66: [[fallthrough]];
+    case 0x67: [[fallthrough]];
+    case 0x68: [[fallthrough]];
+    case 0x69: [[fallthrough]];
 
-    case 0xE2:
-    case 0xE3:
-    case 0xE4:
+    case 0xE2: [[fallthrough]];
+    case 0xE3: [[fallthrough]];
+    case 0xE4: [[fallthrough]];
     case 0xE5:
         OnChipRegWriteByte<poke, debug, emulateCache>(address & ~1, value >> 8u);
         OnChipRegWriteByte<poke, debug, emulateCache>(address | 1, value >> 0u);
@@ -1600,15 +1614,15 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteWord(uint32 address, uint16 value) {
 
     case 0xE0: INTC.WriteICR<true, true, poke>(value); break;
 
-    case 0x108:
-    case 0x10C:
+    case 0x108: [[fallthrough]];
+    case 0x10C: [[fallthrough]];
 
-    case 0x1E0:
-    case 0x1E4:
-    case 0x1E8:
-    case 0x1EC:
-    case 0x1F0:
-    case 0x1F4:
+    case 0x1E0: [[fallthrough]];
+    case 0x1E4: [[fallthrough]];
+    case 0x1E8: [[fallthrough]];
+    case 0x1EC: [[fallthrough]];
+    case 0x1F0: [[fallthrough]];
+    case 0x1F4: [[fallthrough]];
     case 0x1F8: //
         OnChipRegWriteLong<poke, debug, emulateCache>(address & ~3, value);
         break;
@@ -1638,10 +1652,10 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
     }
 
     switch (address) {
-    case 0x100:
+    case 0x100: [[fallthrough]];
     case 0x120: DIVU.DVSR = value; break;
 
-    case 0x104:
+    case 0x104: [[fallthrough]];
     case 0x124:
         DIVU.DVDNT = value;
         if constexpr (!poke) {
@@ -1649,22 +1663,22 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
         }
         break;
 
-    case 0x108:
+    case 0x108: [[fallthrough]];
     case 0x128:
         DIVU.DVCR.Write(value);
         RecalcInterrupts();
         break;
 
-    case 0x10C:
+    case 0x10C: [[fallthrough]];
     case 0x12C:
         INTC.SetVector(InterruptSource::DIVU_OVFI, bit::extract<0, 6>(value));
         DIVU.VCRDIV = value;
         break;
 
-    case 0x110:
+    case 0x110: [[fallthrough]];
     case 0x130: DIVU.DVDNTH = value; break;
 
-    case 0x114:
+    case 0x114: [[fallthrough]];
     case 0x134:
         DIVU.DVDNTL = value;
         if constexpr (!poke) {
@@ -1672,10 +1686,10 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
         }
         break;
 
-    case 0x118:
+    case 0x118: [[fallthrough]];
     case 0x138: DIVU.DVDNTUH = value; break;
 
-    case 0x11C:
+    case 0x11C: [[fallthrough]];
     case 0x13C: DIVU.DVDNTUL = value; break;
 
     case 0x180: m_dmaChannels[0].srcAddress = value; break;
@@ -1987,6 +2001,7 @@ FORCE_INLINE void SH2::TriggerFRTInputCapture() {
     if (FRT.TIER.ICIE) {
         RaiseInterrupt(InterruptSource::FRT_ICI);
     }
+    ++FRT.inputCaptureCount;
 }
 
 // -----------------------------------------------------------------------------
@@ -3767,8 +3782,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint16, false, emulateCache>(address) +
-                          AccessCycles<uint16, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp |= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
@@ -4034,8 +4049,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) +
-                          AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp ^= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);

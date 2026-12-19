@@ -117,6 +117,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_misc.h>
+#include <SDL3/SDL_vulkan.h>
 
 #include <backends/imgui_impl_sdl3.h>
 
@@ -139,7 +140,6 @@
 CMRC_DECLARE(Ymir_sdl3_rc);
 
 using clk = std::chrono::steady_clock;
-using MidiPortType = app::Settings::Audio::MidiPort::Type;
 
 namespace app {
 
@@ -151,7 +151,7 @@ static void ShowStartupFailure(fmt::format_string<TArgs...> fmt, TArgs &&...args
 }
 
 App::App()
-    : m_graphicsService(m_settings)
+    : m_graphicsService(m_context, m_settings)
     , m_saveStateService(m_context, m_settings)
     , m_midiService(m_context.serviceLocator)
     , m_settings(m_context)
@@ -211,6 +211,14 @@ int App::Run(const CommandLineOptions &options) {
 
 #ifdef _WIN32
     gfx::EnumerateDXGIGraphicsAdapters();
+    devlog::info<grp::base>("DXGI adapters:");
+    for (const gfx::DXGIGraphicsAdapter &adapter : gfx::GetDXGIGraphicsAdapters()) {
+        devlog::info<grp::base>("  [{}] {} (mem: {:.2f} GiB VRAM, {:.2f} GiB sys, {:.2f} GiB shared)",
+                                adapter.id.ToString(), util::WStringToString(adapter.description),
+                                adapter.memory.dedicatedVideo / 1024.0 / 1024.0 / 1024.0,
+                                adapter.memory.dedicatedSystem / 1024.0 / 1024.0 / 1024.0,
+                                adapter.memory.sharedSystem / 1024.0 / 1024.0 / 1024.0);
+    }
 #endif
 
     m_options = options;
@@ -256,8 +264,10 @@ int App::Run(const CommandLineOptions &options) {
     {
         auto &audioSettings = settings.audio;
 
+        using MidiPortType = app::Settings::Audio::MidiPort::Type;
+
         audioSettings.midiInputPort.Observe([&](app::Settings::Audio::MidiPort value) {
-            auto *input = m_midiService.GetInput();
+            auto input = m_midiService.GetInput();
             input->closePort();
 
             switch (value.type) {
@@ -289,7 +299,7 @@ int App::Run(const CommandLineOptions &options) {
         });
 
         audioSettings.midiOutputPort.Observe([&](app::Settings::Audio::MidiPort value) {
-            auto *output = m_midiService.GetOutput();
+            auto output = m_midiService.GetOutput();
             output->closePort();
 
             switch (value.type) {
@@ -454,6 +464,9 @@ int App::Run(const CommandLineOptions &options) {
     m_context.EnqueueEvent(events::emu::LoadInternalBackupMemory());
     EnableRewindBuffer(settings.general.enableRewindBuffer);
     util::BoostCurrentProcessPriority(settings.general.boostProcessPriority);
+    if (settings.video.useHardwareAcceleration) {
+        m_context.EnqueueEvent(events::emu::SwitchVDPRenderer(false));
+    }
 
 #if Ymir_FF_HOST_CD_DRIVES
     ymir::media::host::EnumerateHostCDDrives();
@@ -607,6 +620,7 @@ void App::RunEmulator() {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable; // Enable Docking
     io.KeyRepeatDelay = 0.350f;
     io.KeyRepeatRate = 0.030f;
+    io.UserData = &m_imguiData;
 
     m_displayService.LoadFonts();
 
@@ -686,17 +700,40 @@ void App::RunEmulator() {
             in >> windowX >> windowY >> windowWidth >> windowHeight;
             if (in) {
                 initGeometry = false;
+
+                int numDisplays = 0;
+                SDL_DisplayID *displayIDs = SDL_GetDisplays(&numDisplays);
+                if (displayIDs != nullptr) {
+                    util::ScopeGuard sgFreeDisplayIDs{[&] { SDL_free(displayIDs); }};
+
+                    // If the window geometry happens to exactly match a display's bounds, reset it
+                    SDL_Rect displayRect{};
+                    for (int i = 0; i < numDisplays; ++i) {
+                        if (SDL_GetDisplayBounds(displayIDs[i], &displayRect)) {
+                            if (windowX == displayRect.x && windowY == displayRect.y && windowWidth == displayRect.w &&
+                                windowHeight == displayRect.h) {
+                                const char *displayName = SDL_GetDisplayName(displayIDs[i]);
+                                devlog::info<grp::base>(
+                                    "Window geometry matches the bounds of display {} and will be reset", displayName);
+                                devlog::info<grp::base>("{} bounds: {}x{} - {}x{}", displayName, displayRect.x,
+                                                        displayRect.y, displayRect.w, displayRect.h);
+                                initGeometry = true;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
         }
 
         // Compute initial window size if not loaded from persistent state
         if (initGeometry) {
             // This is equivalent to ImGui::GetFrameHeight() without requiring a window
-            const float menuBarHeight = (16.0f + style.FramePadding.y * 2.0f) * m_context.displayScale;
+            const float menuBarHeight = (16.0f + style.FramePadding.y * 2.0f) * m_imguiData.displayScale;
 
             const auto &videoSettings = settings.video;
             const bool forceAspectRatio = videoSettings.forceAspectRatio;
-            const double forcedAspect = videoSettings.forcedAspect;
+            const Ratio forcedAspect = videoSettings.forcedAspect;
             const bool horzDisplay = videoSettings.rotation == Settings::Video::DisplayRotation::Normal ||
                                      videoSettings.rotation == Settings::Video::DisplayRotation::_180;
 
@@ -724,8 +761,8 @@ void App::RunEmulator() {
                 scale = std::floor(scale);
             }
 
-            double baseWidth = forceAspectRatio ? std::ceil(screen.height * screen.scaleY * forcedAspect)
-                                                : screen.width * screen.scaleX;
+            double baseWidth =
+                forceAspectRatio ? forcedAspect.MulCeil(screen.height * screen.scaleY) : screen.width * screen.scaleX;
             double baseHeight = screen.height * screen.scaleY;
             if (!horzDisplay) {
                 std::swap(baseWidth, baseHeight);
@@ -749,6 +786,12 @@ void App::RunEmulator() {
         SDL_SetNumberProperty(windowProps, SDL_PROP_WINDOW_CREATE_Y_NUMBER, windowY);
         SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
         SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, settings.video.fullScreen.Get());
+#if YMIR_PLATFORM_HAS_VULKAN
+        // Create window with Vulkan support only if Vulkan can be loaded successfully
+        if (SDL_Vulkan_LoadLibrary(nullptr) && SDL_Vulkan_GetVkGetInstanceProcAddr() != nullptr) {
+            SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+        }
+#endif
     }
 
     screen.window = SDL_CreateWindowWithProperties(windowProps);
@@ -772,6 +815,8 @@ void App::RunEmulator() {
 
     // ---------------------------------
     // Create graphics backend
+
+    ScopeGuard sgDeinitVideo{[&] { m_graphicsService.DestroyGraphicsContext(); }};
 
     gfx::PresentMode presentMode = gfx::PresentMode::VSync;
     {
@@ -900,8 +945,9 @@ void App::RunEmulator() {
     auto renderDispTexture = [&](double targetWidth, double targetHeight) {
         auto &videoSettings = settings.video;
         const bool forceAspectRatio = videoSettings.forceAspectRatio;
-        const double forcedAspect = videoSettings.forcedAspect;
-        const double dispWidth = (forceAspectRatio ? screen.height * forcedAspect : screen.width) / screen.scaleY;
+        const Ratio forcedAspect = videoSettings.forcedAspect;
+        const double dispWidth =
+            (forceAspectRatio ? forcedAspect.MulCeil(screen.height) : screen.width) / screen.scaleY;
         const double dispHeight = (double)screen.height / screen.scaleX;
         const double dispScaleX = (double)targetWidth / dispWidth;
         const double dispScaleY = (double)targetHeight / dispHeight;
@@ -925,13 +971,26 @@ void App::RunEmulator() {
         }
 
         // Render scaled framebuffer into display texture
-        gfx::FRect srcRect{.x = 0.0f, .y = 0.0f, .w = (float)screen.width, .h = (float)screen.height};
         gfx::FRect dstRect{.x = 0.0f,
                            .y = 0.0f,
                            .w = (float)screen.width * screen.fbScale,
                            .h = (float)screen.height * screen.fbScale};
 
-        m_graphicsService.RenderToTexture(swFbTexture, dispTexture, srcRect, dstRect);
+        if (videoSettings.useHardwareAcceleration) {
+            gfx::IGraphicsContext &gfxCtx = m_graphicsService.GetGraphicsContext();
+            const std::optional<gfx::DisplayTextureSpec> hwFbTexture = gfxCtx.AcquireCurrentDisplayOutputTexture();
+            if (hwFbTexture) {
+                screen.SetResolution(hwFbTexture->width, hwFbTexture->height);
+
+                const gfx::TextureID dispTextureID = m_graphicsService.GetTextureID(dispTexture);
+                gfx::FRect srcRect{.x = 0.0f, .y = 0.0f, .w = (float)screen.width, .h = (float)screen.height};
+                gfxCtx.RenderToTexture(hwFbTexture->id, dispTextureID, srcRect, dstRect);
+                gfxCtx.ReleaseCurrentDisplayOutputTexture();
+            }
+        } else {
+            gfx::FRect srcRect{.x = 0.0f, .y = 0.0f, .w = (float)screen.width, .h = (float)screen.height};
+            m_graphicsService.RenderToTexture(swFbTexture, dispTexture, srcRect, dstRect);
+        }
     };
 
     // Logo texture
@@ -1007,14 +1066,6 @@ void App::RunEmulator() {
             ++screen.VDP1Frames;
         });
 
-        callbacks.VDP2ResolutionChanged.Bind(&m_context, [](uint32 width, uint32 height, void *ctx) {
-            auto &sharedCtx = *static_cast<SharedContext *>(ctx);
-            auto &screen = sharedCtx.screen;
-            if (width != screen.width || height != screen.height) {
-                screen.SetResolution(width, height);
-            }
-        });
-
         callbacks.VDP2DrawFinished.Bind(&m_context, [](void *ctx) {
             auto &sharedCtx = *static_cast<SharedContext *>(ctx);
             auto &screen = sharedCtx.screen;
@@ -1067,7 +1118,7 @@ void App::RunEmulator() {
                 }
                 if (settings.video.reduceLatency || !screen.updated || screen.videoSync) {
                     std::unique_lock lock{screen.mtxFramebuffer};
-                    std::copy_n(fb, width * height, screen.framebuffers[0].data());
+                    std::copy_n(fb, width * height, screen.framebuffers[screen.currBackFramebuffer].data());
                     screen.updated = true;
                     if (screen.videoSync) {
                         screen.frameReadyEvent.Set();
@@ -1075,6 +1126,8 @@ void App::RunEmulator() {
                 }
             },
         });
+
+        m_graphicsService.RegisterHardwareRendererCallbacks(vdp);
     }
 
     // ---------------------------------
@@ -1158,13 +1211,11 @@ void App::RunEmulator() {
     // ---------------------------------
     // MIDI setup
 
-    {
-        auto *input = m_midiService.GetInput();
-        input->setCallback(OnMidiInputReceived, this);
-
-        const std::string api = input->getApiName(input->getCurrentApi());
-        devlog::info<grp::base>("Using MIDI backend: {}", api);
-    }
+    m_midiService.SetMidiInputCallback(OnMidiInputReceived, this);
+    m_midiService.Initialize([&] {
+        settings.audio.midiInputPort.Notify();
+        settings.audio.midiOutputPort.Notify();
+    });
 
     // ---------------------------------
     // File dialogs
@@ -1195,14 +1246,17 @@ void App::RunEmulator() {
         {&m_context, [](const debug::DebugBreakInfo &info, void *ctx) {
              auto &sharedCtx = *static_cast<SharedContext *>(ctx);
              sharedCtx.EnqueueEvent(events::emu::SetPaused(true));
+
+             using enum debug::DebugBreakInfo::Event;
+
              switch (info.event) {
-                 using enum debug::DebugBreakInfo::Event;
              case SH2Breakpoint: //
                  sharedCtx.DisplayMessage(fmt::format("{}SH2 breakpoint hit at {:08X}",
                                                       (info.details.sh2Breakpoint.master ? 'M' : 'S'),
                                                       info.details.sh2Breakpoint.pc));
                  sharedCtx.EnqueueEvent(events::gui::OpenSH2DebuggerWindow(info.details.sh2Breakpoint.master, true));
                  break;
+
              case SH2Watchpoint: //
              {
                  const auto &wtptInfo = info.details.sh2Watchpoint;
@@ -1241,7 +1295,20 @@ void App::RunEmulator() {
                  sharedCtx.EnqueueEvent(events::gui::OpenSH2DebuggerWindow(wtptInfo.master, true));
                  break;
              }
-             default: sharedCtx.DisplayMessage("Paused due to a debug break event"); break;
+
+             case SH2IllegalPC: //
+                 sharedCtx.DisplayMessage(fmt::format("{}SH2 hit illegal PC at {:08X}",
+                                                      (info.details.sh2IllegalPC.master ? 'M' : 'S'),
+                                                      info.details.sh2IllegalPC.pc));
+                 sharedCtx.EnqueueEvent(events::gui::OpenSH2DebuggerWindow(info.details.sh2IllegalPC.master, true));
+                 break;
+
+             case SH2UnalignedPC: //
+                 sharedCtx.DisplayMessage(fmt::format("{}SH2 hit unaligned PC at {:08X}",
+                                                      (info.details.sh2UnalignedPC.master ? 'M' : 'S'),
+                                                      info.details.sh2UnalignedPC.pc));
+                 sharedCtx.EnqueueEvent(events::gui::OpenSH2DebuggerWindow(info.details.sh2UnalignedPC.master, true));
+                 break;
              }
          }});
 
@@ -1260,20 +1327,8 @@ void App::RunEmulator() {
     m_mouseHideTime = t;
 
     // Start emulator thread
-    m_emuThread = std::thread([&] { EmulatorThread(); });
-    ScopeGuard sgStopEmuThread{[&] {
-        // TODO: fix this hacky mess
-        // HACK: unpause, unsilence audio system and set frame request signal in order to unlock the emulator thread if
-        // it is waiting for free space in the audio buffer due to being paused
-        m_emuProcessEvent.Set();
-        m_context.audioSystem.SetSilent(false);
-        screen.frameRequestEvent.Set();
-        m_context.EnqueueEvent(events::emu::SetPaused(false));
-        m_context.EnqueueEvent(events::emu::Shutdown());
-        if (m_emuThread.joinable()) {
-            m_emuThread.join();
-        }
-    }};
+    StartEmulatorThread();
+    ScopeGuard sgStopEmuThread{[this] { StopEmulatorThread(); }};
 
     // Start screenshot processor thread
     m_screenshotService.Start(m_context);
@@ -1352,7 +1407,9 @@ void App::RunEmulator() {
 
         // Configure video sync
         const bool fullScreen = settings.video.fullScreen;
-        const bool videoSync = fullScreen ? settings.video.syncInFullscreenMode : settings.video.syncInWindowedMode;
+        const bool videoSync =
+            //! vdp.GetRenderer().IsHardwareRenderer() && // TODO: fix video sync with hardware renderers
+            (fullScreen ? settings.video.syncInFullscreenMode : settings.video.syncInWindowedMode);
         screen.videoSync = videoSync && !m_context.paused && m_context.emuSpeed.limitSpeed;
 
         const double frameIntervalAdjustFactor = 0.2; // how much adjustment is applied to the frame interval
@@ -1675,6 +1732,14 @@ void App::RunEmulator() {
                     m_displayService.PersistWindowGeometry();
                 }
                 break;
+            case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_RESTORED:
+                // Get window size
+                int width, height;
+                SDL_GetWindowSize(screen.window, &width, &height);
+                m_graphicsService.ResizeFramebuffer(width, height);
+                break;
+            case SDL_EVENT_WINDOW_MINIMIZED:
             case SDL_EVENT_WINDOW_RESIZED:
                 m_graphicsService.ResizeFramebuffer(evt.window.data1, evt.window.data2);
                 [[fallthrough]];
@@ -1810,12 +1875,12 @@ void App::RunEmulator() {
                         settings.MakeDirty();
                         m_context.DisplayMessage(
                             fmt::format("{} initialized successfully", gfx::GraphicsBackendName(params.backend)));
-                        m_context.EnqueueEvent(events::emu::SwitchVDPRenderer());
                     } else {
                         m_context.DisplayMessage(fmt::format("Could not initialize {} backend: {}",
                                                              gfx::GraphicsBackendName(params.backend),
                                                              result.Error().message));
                     }
+                    m_context.EnqueueEvent(events::emu::SwitchVDPRenderer());
                 }
 
                 break;
@@ -1928,8 +1993,37 @@ void App::RunEmulator() {
                 screenshot::Screenshot ss{};
                 ss.fbWidth = screen.width;
                 ss.fbHeight = screen.height;
-                ss.fb.resize(screen.width * screen.height);
-                std::copy_n(screen.framebuffers[1].begin(), ss.fb.size(), ss.fb.begin());
+                if (vdp.GetRenderer().IsHardwareRenderer()) {
+                    // Hardware renderers always copy the full resolution texture
+                    ss.fb.resize(vdp::kMaxResH * vdp::kMaxResV);
+                    const size_t framebufferSize = vdp::kMaxResH * vdp::kMaxResV * sizeof(uint32);
+                    gfx::IGraphicsContext &gfxCtx = m_graphicsService.GetGraphicsContext();
+                    auto result = gfxCtx.DownloadDisplayOutputTexture(ss.fb.data(), framebufferSize);
+                    if (result) {
+                        const size_t copySize = result.Value();
+                        if (copySize < framebufferSize) {
+                            devlog::warn<grp::base>(
+                                "Display framebuffer not fully downloaded. Expected {} bytes, got {} bytes",
+                                framebufferSize, copySize);
+                        }
+                    } else {
+                        m_context.DisplayMessage(
+                            fmt::format("Display framebuffer could not be downloaded: {}", result.Error().message));
+                    }
+
+                    // Shrink it down to size in-place
+                    for (uint32 y = 1; y < screen.height; ++y) {
+                        const size_t srcPos = y * vdp::kMaxResH;
+                        const size_t dstPos = y * screen.width;
+                        std::copy_n(&ss.fb[srcPos], screen.width, &ss.fb[dstPos]);
+                    }
+                    ss.fb.resize(screen.width * screen.height);
+                } else {
+                    // The software renderer already outputs the frame in a compact vector
+                    ss.fb.resize(screen.width * screen.height);
+                    const auto &fb = screen.framebuffers[screen.currBackFramebuffer ^ 1u];
+                    std::copy_n(fb.begin(), ss.fb.size(), ss.fb.begin());
+                }
                 ss.fbScaleX = screen.scaleX;
                 ss.fbScaleY = screen.scaleY;
                 ss.ssScale = settings.general.screenshotScale;
@@ -1949,16 +2043,16 @@ void App::RunEmulator() {
         }
 
         // Update display
-        if (screen.updated || screen.videoSync) {
-            if (screen.videoSync && screen.expectFrame && !m_context.paused) {
-                screen.frameReadyEvent.Wait();
-                screen.frameReadyEvent.Reset();
-                screen.expectFrame = false;
-            }
-            screen.updated = false;
+        if (screen.videoSync && screen.expectFrame && !m_context.paused) {
+            screen.frameReadyEvent.Wait();
+            screen.frameReadyEvent.Reset();
+            screen.expectFrame = false;
+        }
+        if (screen.updated) {
             {
                 std::unique_lock lock{screen.mtxFramebuffer};
-                screen.framebuffers[1] = screen.framebuffers[0];
+                screen.updated = false;
+                screen.currBackFramebuffer ^= 1u;
             }
             const gfx::IRect area{.x = 0, .y = 0, .w = screen.width, .h = screen.height};
             m_graphicsService.UpdateTexture(
@@ -2049,7 +2143,7 @@ void App::RunEmulator() {
         m_inputService.UpdateInputs(std::chrono::duration<double>(timeDelta).count());
 
         const bool prevForceAspectRatio = settings.video.forceAspectRatio;
-        const double prevForcedAspect = settings.video.forcedAspect;
+        const Ratio prevForcedAspect = settings.video.forcedAspect;
 
         // Hide mouse cursor if no interactions were made recently or if the mouse is captured
         const bool mouseMoved = io.MouseDelta.x != 0.0f && io.MouseDelta.y != 0.0f;
@@ -2108,7 +2202,7 @@ void App::RunEmulator() {
 
             const float mousePosY = io.MousePos.y;
             const float vpTopQuarter =
-                viewport->Pos.y + std::min(viewport->Size.y * 0.25f, 120.0f * m_context.displayScale);
+                viewport->Pos.y + std::min(viewport->Size.y * 0.25f, 120.0f * m_imguiData.displayScale);
 
             // Show menu bar if mouse is in the top quarter of the screen (minimum of 120 scaled pixels) and visible
             return mousePosY <= vpTopQuarter;
@@ -2142,7 +2236,7 @@ void App::RunEmulator() {
                                 }
                                 if (shorten) {
                                     if (ImGui::BeginItemTooltip()) {
-                                        ImGui::PushTextWrapPos(450.0f * m_context.displayScale);
+                                        ImGui::PushTextWrapPos(450.0f * m_imguiData.displayScale);
                                         ImGui::Text("%s", fullPathStr.c_str());
                                         ImGui::PopTextWrapPos();
                                         ImGui::EndTooltip();
@@ -2239,14 +2333,14 @@ void App::RunEmulator() {
                                 [&] {
                                     ImGui::TextUnformatted(
                                         "Are you sure you wish to clear all save states for this game?");
-                                    if (ImGui::Button(
-                                            "Yes", ImVec2(80 * m_context.displayScale, 0 * m_context.displayScale))) {
+                                    if (ImGui::Button("Yes", ImVec2(80 * m_imguiData.displayScale,
+                                                                    0 * m_imguiData.displayScale))) {
                                         m_saveStateService.ClearSaveStates();
                                         m_windowManagerService.CloseGenericModal();
                                     }
                                     ImGui::SameLine();
-                                    if (ImGui::Button(
-                                            "No", ImVec2(80 * m_context.displayScale, 0 * m_context.displayScale))) {
+                                    if (ImGui::Button("No", ImVec2(80 * m_imguiData.displayScale,
+                                                                   0 * m_imguiData.displayScale))) {
                                         m_windowManagerService.CloseGenericModal();
                                     }
                                 },
@@ -2297,6 +2391,10 @@ void App::RunEmulator() {
                                         input::ToShortcut(inputContext, actions::general::TakeScreenshot).c_str())) {
                         m_context.EnqueueEvent(events::gui::TakeScreenshot());
                     }
+                    if (ImGui::MenuItem("Open screenshots directory")) {
+                        SDL_OpenURL(
+                            fmt::format("file:///{}", m_context.profile.GetPath(ProfilePath::Screenshots)).c_str());
+                    }
 
                     ImGui::Separator();
 
@@ -2314,25 +2412,27 @@ void App::RunEmulator() {
                 }
                 if (ImGui::BeginMenu("View")) {
                     auto &videoSettings = settings.video;
+                    ImGui::PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
                     ImGui::MenuItem("Force integer scaling", nullptr, &videoSettings.forceIntegerScaling);
                     ImGui::MenuItem("Force aspect ratio", nullptr, &videoSettings.forceAspectRatio);
+                    ImGui::PopItemFlag();
                     if (ImGui::SmallButton("4:3")) {
-                        videoSettings.forcedAspect = 4.0 / 3.0;
+                        videoSettings.forcedAspect = {4, 3};
                         settings.MakeDirty();
                     }
                     ImGui::SameLine();
                     if (ImGui::SmallButton("3:2")) {
-                        videoSettings.forcedAspect = 3.0 / 2.0;
+                        videoSettings.forcedAspect = {3, 2};
                         settings.MakeDirty();
                     }
                     ImGui::SameLine();
                     if (ImGui::SmallButton("16:10")) {
-                        videoSettings.forcedAspect = 16.0 / 10.0;
+                        videoSettings.forcedAspect = {16, 10};
                         settings.MakeDirty();
                     }
                     ImGui::SameLine();
                     if (ImGui::SmallButton("16:9")) {
-                        videoSettings.forcedAspect = 16.0 / 9.0;
+                        videoSettings.forcedAspect = {16, 9};
                         settings.MakeDirty();
                     }
 
@@ -2612,11 +2712,11 @@ void App::RunEmulator() {
 
                     if (ImGui::BeginMenu("SCU")) {
                         auto &windowSet = m_windowManagerService.SCUWindowSet();
-                        ImGui::MenuItem("Registers", nullptr, windowSet.regs.Open);
-                        ImGui::MenuItem("DSP", nullptr, windowSet.dsp.Open);
-                        ImGui::MenuItem("DMA", nullptr, windowSet.dma.Open);
-                        ImGui::MenuItem("DMA trace", nullptr, windowSet.dmaTrace.Open);
-                        ImGui::MenuItem("Interrupt trace", nullptr, windowSet.intrTrace.Open);
+                        ImGui::MenuItem("Registers", nullptr, &windowSet.regs.Open);
+                        ImGui::MenuItem("DSP", nullptr, &windowSet.dsp.Open);
+                        ImGui::MenuItem("DMA", nullptr, &windowSet.dma.Open);
+                        ImGui::MenuItem("DMA trace", nullptr, &windowSet.dmaTrace.Open);
+                        ImGui::MenuItem("Interrupt trace", nullptr, &windowSet.intrTrace.Open);
                         ImGui::EndMenu();
                     }
 
@@ -2690,6 +2790,14 @@ void App::RunEmulator() {
                     }
 
                     ImGui::MenuItem("Debug output", nullptr, &m_windowManagerService.DebugOutputWindow().Open);
+                    ImGui::Separator();
+                    if (ImGui::MenuItem(
+                            "Windowed video output",
+                            input::ToShortcut(inputContext, actions::general::ToggleWindowedVideoOutput).c_str(),
+                            &settings.video.displayVideoOutputInWindow)) {
+                        fitWindowToScreenNow = true;
+                        settings.MakeDirty();
+                    }
                     ImGui::EndMenu();
                 }
                 if (ImGui::BeginMenu("Help")) {
@@ -2757,11 +2865,11 @@ void App::RunEmulator() {
                 const bool horzDisplay = videoSettings.rotation == Settings::Video::DisplayRotation::Normal ||
                                          videoSettings.rotation == Settings::Video::DisplayRotation::_180;
 
-                double aspectRatio = videoSettings.forceAspectRatio
-                                         ? 1.0 / videoSettings.forcedAspect
-                                         : (double)screen.height / screen.width * screen.scaleY / screen.scaleX;
+                Ratio aspectRatio = videoSettings.forceAspectRatio
+                                        ? videoSettings.forcedAspect.Inverse()
+                                        : Ratio{screen.height * screen.scaleY, screen.width * screen.scaleX};
                 if (!horzDisplay) {
-                    aspectRatio = 1.0 / aspectRatio;
+                    aspectRatio = aspectRatio.Inverse();
                 }
 
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
@@ -2769,9 +2877,9 @@ void App::RunEmulator() {
                     (horzDisplay ? ImVec2(vdp::kMinResH, vdp::kMinResV) : ImVec2(vdp::kMinResV, vdp::kMinResH)),
                     ImVec2(FLT_MAX, FLT_MAX),
                     [](ImGuiSizeCallbackData *data) {
-                        double aspectRatio = *(double *)data->UserData;
+                        Ratio aspectRatio = *(Ratio *)data->UserData;
                         data->DesiredSize.y =
-                            (float)(int)(data->DesiredSize.x * aspectRatio) + ImGui::GetFrameHeightWithSpacing();
+                            (float)aspectRatio.MulCeil(data->DesiredSize.x) + ImGui::GetFrameHeightWithSpacing();
                     },
                     (void *)&aspectRatio);
 
@@ -2848,7 +2956,7 @@ void App::RunEmulator() {
                 const float mousePosY = io.MousePos.y;
                 const float vpBottomQuarter =
                     viewport->Pos.y +
-                    std::min(viewport->Size.y * 0.75f, viewport->Size.y - 120.0f * m_context.displayScale);
+                    std::min(viewport->Size.y * 0.75f, viewport->Size.y - 120.0f * m_imguiData.displayScale);
                 if ((mouseMoved && mousePosY >= vpBottomQuarter) || m_context.rewinding || m_context.paused) {
                     m_rewindBarFadeTimeBase = now;
                 }
@@ -2875,12 +2983,12 @@ void App::RunEmulator() {
                 static constexpr float kBaseShadowOffset = 3.0f;
                 static constexpr float kBaseTextShadowOffset = 1.0f;
                 static constexpr sint64 kBlinkInterval = 700;
-                const float size = kBaseSize * m_context.displayScale;
-                const float fontSizeMedium = m_context.fontSizes.medium * m_context.displayScale;
-                const float padding = kBasePadding * m_context.displayScale;
-                const float shadowOffset = kBaseShadowOffset * m_context.displayScale;
-                const float textShadowOffset = kBaseTextShadowOffset * m_context.displayScale;
-                ImFont *font = m_context.fonts.sansSerif.regular;
+                const float size = kBaseSize * m_imguiData.displayScale;
+                const float fontSizeMedium = m_imguiData.fontSizes.medium * m_imguiData.displayScale;
+                const float padding = kBasePadding * m_imguiData.displayScale;
+                const float shadowOffset = kBaseShadowOffset * m_imguiData.displayScale;
+                const float textShadowOffset = kBaseTextShadowOffset * m_imguiData.displayScale;
+                ImFont *font = m_imguiData.fonts.sansSerif.regular;
                 ImGui::PushFont(font, kBaseSize);
                 const ImVec2 charSize = ImGui::CalcTextSize(ICON_MS_PLAY_ARROW);
                 ImGui::PopFont();
@@ -2928,7 +3036,7 @@ void App::RunEmulator() {
                                       slomo ? (rev ? ICON_MS_ARROW_BACK_2 : ICON_MS_PLAY_ARROW)
                                             : (rev ? ICON_MS_FAST_REWIND : ICON_MS_FAST_FORWARD));
 
-                        ImGui::PushFont(m_context.fonts.sansSerif.regular, m_context.fontSizes.medium);
+                        ImGui::PushFont(m_imguiData.fonts.sansSerif.regular, m_imguiData.fontSizes.medium);
                         const auto textSize = ImGui::CalcTextSize(speed.c_str());
                         ImGui::PopFont();
 
@@ -2938,10 +3046,10 @@ void App::RunEmulator() {
                                              br.y + textPadding.y);
                         const ImVec2 textPos(rectPos.x + textPadding.x, rectPos.y + textPadding.y);
 
-                        drawList->AddText(m_context.fonts.sansSerif.regular, fontSizeMedium,
+                        drawList->AddText(m_imguiData.fonts.sansSerif.regular, fontSizeMedium,
                                           ImVec2(textPos.x + textShadowOffset, textPos.y + textShadowOffset),
                                           ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.85f)), speed.c_str());
-                        drawList->AddText(m_context.fonts.sansSerif.regular, fontSizeMedium, textPos,
+                        drawList->AddText(m_imguiData.fonts.sansSerif.regular, fontSizeMedium, textPos,
                                           ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 1.00f)), speed.c_str());
                     } else if (rev) {
                         drawIndicator(tl, alpha, size, ICON_MS_ARROW_BACK_2);
@@ -2959,11 +3067,11 @@ void App::RunEmulator() {
                     static constexpr float kVolumeBarBaseWidth = 100.0f;
                     static constexpr float kVolumeBarBaseHeight = 15.0f;
                     static constexpr float kVolumeBarYFudge = 3.0f; // compensate for Material Symbols char height
-                    const float iconSize = kIconBaseSize * m_context.displayScale;
-                    const float iconPadding = kIconBasePadding * m_context.displayScale;
-                    const float volumeBarWidth = kVolumeBarBaseWidth * m_context.displayScale;
-                    const float volumeBarHeight = kVolumeBarBaseHeight * m_context.displayScale;
-                    const float volumeBarYFudge = kVolumeBarYFudge * m_context.displayScale;
+                    const float iconSize = kIconBaseSize * m_imguiData.displayScale;
+                    const float iconPadding = kIconBasePadding * m_imguiData.displayScale;
+                    const float volumeBarWidth = kVolumeBarBaseWidth * m_imguiData.displayScale;
+                    const float volumeBarHeight = kVolumeBarBaseHeight * m_imguiData.displayScale;
+                    const float volumeBarYFudge = kVolumeBarYFudge * m_imguiData.displayScale;
                     const float gain = m_context.audioSystem.GetGain();
                     const bool mute = m_context.audioSystem.IsMute();
                     const bool forceDisplay = mute || gain == 0.0f;
@@ -3016,7 +3124,7 @@ void App::RunEmulator() {
                             if (mute) {
                                 volumeText = fmt::format("(Mute) {}", volumeText);
                             }
-                            ImGui::PushFont(font, m_context.fontSizes.medium);
+                            ImGui::PushFont(font, m_imguiData.fontSizes.medium);
                             const ImVec2 volumeTextSize = ImGui::CalcTextSize(volumeText.c_str());
                             ImGui::PopFont();
                             const ImVec2 volumeTextPos{p1.x - iconPadding - volumeTextSize.x, p1.y - volumeTextSize.y};
@@ -3079,7 +3187,7 @@ void App::RunEmulator() {
 
                 const float textWrapWidth = viewport->WorkSize.x - padding.x * 4.0f;
 
-                ImGui::PushFont(m_context.fonts.sansSerif.regular, m_context.fontSizes.small);
+                ImGui::PushFont(m_imguiData.fonts.sansSerif.regular, m_imguiData.fontSizes.small);
                 const auto textSize = ImGui::CalcTextSize(fpsText.c_str(), nullptr, false, textWrapWidth);
                 ImGui::PopFont();
 
@@ -3092,8 +3200,9 @@ void App::RunEmulator() {
                     rectPos,
                     ImVec2(rectPos.x + textSize.x + padding.x * 2.0f, rectPos.y + textSize.y + padding.y * 2.0f),
                     ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.5f)));
-                drawList->AddText(m_context.fonts.sansSerif.regular, m_context.fontSizes.small * m_context.displayScale,
-                                  textPos, ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 1.0f)), fpsText.c_str(), nullptr,
+                drawList->AddText(m_imguiData.fonts.sansSerif.regular,
+                                  m_imguiData.fontSizes.small * m_imguiData.displayScale, textPos,
+                                  ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, 1.0f)), fpsText.c_str(), nullptr,
                                   textWrapWidth);
             }
 
@@ -3132,7 +3241,7 @@ void App::RunEmulator() {
 
                     const float textWrapWidth = viewport->WorkSize.x - padding.x * 4.0f - spacing.x * 2.0f;
 
-                    ImGui::PushFont(m_context.fonts.sansSerif.regular, m_context.fontSizes.large);
+                    ImGui::PushFont(m_imguiData.fonts.sansSerif.regular, m_imguiData.fontSizes.large);
                     const auto textSize = ImGui::CalcTextSize(message->message.c_str(), nullptr, false, textWrapWidth);
                     ImGui::PopFont();
                     const ImVec2 textPos(messageX + padding.x, messageY + padding.y);
@@ -3141,8 +3250,8 @@ void App::RunEmulator() {
                         ImVec2(messageX, messageY),
                         ImVec2(messageX + textSize.x + padding.x * 2.0f, messageY + textSize.y + padding.y * 2.0f),
                         ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, alpha * 0.5f)));
-                    drawList->AddText(m_context.fonts.sansSerif.regular,
-                                      m_context.fontSizes.large * m_context.displayScale, textPos,
+                    drawList->AddText(m_imguiData.fonts.sansSerif.regular,
+                                      m_imguiData.fontSizes.large * m_imguiData.displayScale, textPos,
                                       ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, alpha)), message->message.c_str(),
                                       nullptr, textWrapWidth);
 
@@ -3164,7 +3273,7 @@ void App::RunEmulator() {
         if (!settings.video.displayVideoOutputInWindow) {
             const auto &videoSettings = settings.video;
             const bool forceAspectRatio = videoSettings.forceAspectRatio;
-            const double forcedAspect = videoSettings.forcedAspect;
+            const Ratio forcedAspect = videoSettings.forcedAspect;
             const bool aspectRatioChanged = forceAspectRatio && forcedAspect != prevForcedAspect;
             const bool forceAspectRatioChanged = prevForceAspectRatio != forceAspectRatio;
             const bool screenSizeChanged = aspectRatioChanged || forceAspectRatioChanged || screen.resolutionChanged;
@@ -3190,8 +3299,8 @@ void App::RunEmulator() {
 
             wh -= menuBarHeight;
 
-            double baseWidth = forceAspectRatio ? std::ceil(screen.height * screen.scaleY * forcedAspect)
-                                                : screen.width * screen.scaleX;
+            double baseWidth =
+                forceAspectRatio ? forcedAspect.MulCeil(screen.height * screen.scaleY) : screen.width * screen.scaleX;
             double baseHeight = screen.height * screen.scaleY;
             if (!horzDisplay) {
                 std::swap(baseWidth, baseHeight);
@@ -3229,7 +3338,7 @@ void App::RunEmulator() {
                         screenScaleY = screen.prevScaleY;
                     }
                     if (screenSizeChanged) {
-                        double baseWidth = forceAspectRatio ? std::ceil(screenHeight * screenScaleY * prevForcedAspect)
+                        double baseWidth = forceAspectRatio ? prevForcedAspect.MulCeil(screenHeight * screenScaleY)
                                                             : screenWidth * screenScaleX;
                         double baseHeight = screenHeight * screenScaleY;
                         if (!horzDisplay) {
@@ -3296,16 +3405,6 @@ void App::RunEmulator() {
                                .w = (float)scaledWidth,
                                .h = (float)scaledHeight};
             m_graphicsService.DrawTextureRotated(dispTexture, srcRect, dstRect, rotAngle);
-            // SDL_FRect srcRect{.x = 0.0f,
-            //                   .y = 0.0f,
-            //                   .w = (float)(screen.width * screen.fbScale),
-            //                   .h = (float)(screen.height * screen.fbScale)};
-            // SDL_FRect dstRect{.x = floorf(slackX * 0.5f),
-            //                   .y = floorf(slackY * 0.5f + menuBarHeight),
-            //                   .w = (float)scaledWidth,
-            //                   .h = (float)scaledHeight};
-            // SDL_Texture *dispTexturePtr = m_graphicsService.GetSDLTexture(dispTexture);
-            // SDL_RenderTextureRotated(renderer, dispTexturePtr, &srcRect, &dstRect, rotAngle, nullptr, SDL_FLIP_NONE);
 
             screen.scale = scale;
             screen.dCenterX = dstRect.x + dstRect.w * 0.5f;
@@ -3351,6 +3450,23 @@ void App::RunEmulator() {
 end_loop:; // the semicolon is not a typo!
 
     // Everything is cleaned up automatically by ScopeGuards
+}
+
+void App::StartEmulatorThread() {
+    m_emuThread = std::thread([this] { EmulatorThread(); });
+}
+
+void App::StopEmulatorThread() {
+    if (!m_emuThread.joinable()) {
+        return;
+    }
+
+    m_emuProcessEvent.Set();
+    m_context.screen.frameRequestEvent.Set();
+    m_context.audioSystem.SetSilent(true);
+    m_context.EnqueueEvent(events::emu::Shutdown());
+
+    m_emuThread.join();
 }
 
 void App::EmulatorThread() {

@@ -153,6 +153,7 @@ public:
     void VDP1EndFrame() override;
 
     void VDP2SetResolution(uint32 h, uint32 v, bool exclusive) override;
+    void VDP2UpdateResolution(uint32 h, uint32 v, bool exclusive);
     void VDP2SetField(bool odd) override;
     void VDP2LatchTVMD() override;
     void VDP2BeginFrame() override;
@@ -193,19 +194,18 @@ private:
     uint32 m_VRes;
     uint32 m_internalScale = 1; // Internal resolution scale factor (1=native, 2=2x, etc.)
     bool m_exclusiveMonitor;
-    bool m_resolutionChanged = false;
 
     // Complementary (alternate) VDP1 framebuffers, for deinterlaced rendering.
     // When deinterlace mode is enabled, if the system is using double-density interlace, this buffer will contain the
     // field lines complementary to the standard VDP1 framebuffer memory (e.g. while displaying odd lines, this buffer
     // contains even lines).
     // VDP2 rendering will combine both buffers to draw a full-resolution progressive image in one go.
-    alignas(16) std::array<SpriteFB, 2> m_altSpriteFB;
+    alignas(16) std::array<SpriteFB, 2> m_altFBRAM;
 
     // Transparent mesh sprite framebuffer.
     // Used when transparent meshes are enabled.
     // Indexing: [altFB][drawFB]
-    alignas(16) std::array<std::array<SpriteFB, 2>, 2> m_meshFB;
+    alignas(16) std::array<std::array<SpriteFB, 2>, 2> m_meshFBRAM;
 
     // -------------------------------------------------------------------------
     // Threading
@@ -241,6 +241,10 @@ private:
         Type type;
         union {
             struct {
+                bool hard;
+            } reset;
+
+            struct {
                 uint64 cycles;
             } erase;
 
@@ -255,8 +259,8 @@ private:
             } write;
         };
 
-        static VDP1RenderEvent Reset() {
-            return {Type::Reset};
+        static VDP1RenderEvent Reset(bool hard) {
+            return {Type::Reset, {.reset = {.hard = hard}}};
         }
 
         static VDP1RenderEvent EraseFramebuffer(uint64 cycles) {
@@ -346,14 +350,13 @@ private:
         struct VDP1 {
             VDP1Regs regs;
             VDP1Memory mem;
-            alignas(16) std::array<SpriteFB, 2> spriteFB;
         } vdp1;
 
-        void Reset() {
-            vdp1.regs.Reset();
-            vdp1.mem.Reset();
-            vdp1.spriteFB[0].fill(0);
-            vdp1.spriteFB[1].fill(0);
+        void Reset(bool hard) {
+            vdp1.regs.Reset(true);
+            if (hard) {
+                vdp1.mem.Reset();
+            }
         }
 
         void EnqueueEvent(VDP1RenderEvent &&event) {
@@ -400,7 +403,9 @@ private:
             VDP2LatchTVMD,
             VDP1EraseFramebuffer,
             VDP1SwapFramebuffer,
+            VDP1WriteTVMR,
 
+            VDP2UpdateResolution,
             VDP2BeginFrame,
             VDP2UpdateEnabledBGs,
             VDP2DrawLine,
@@ -421,16 +426,22 @@ private:
         Type type;
         union {
             struct {
+                uint16 value;
+            } writeTVMR;
+
+            struct {
+                uint32 h;
+                uint32 v;
+                bool exclusive;
+            } updateResolution;
+
+            struct {
                 uint32 vcnt;
             } drawLine;
 
             struct {
                 bool odd;
             } oddField;
-
-            /*struct {
-                uint64 steps;
-            } vdp1ProcessCommands;*/
 
             struct {
                 uint32 address;
@@ -456,6 +467,14 @@ private:
 
         static VDP2RenderEvent VDP1SwapFramebuffer() {
             return {Type::VDP1SwapFramebuffer};
+        }
+
+        static VDP2RenderEvent VDP1WriteTVMR(uint16 value) {
+            return {Type::VDP1WriteTVMR, {.writeTVMR = {.value = value}}};
+        }
+
+        static VDP2RenderEvent VDP2UpdateResolution(uint32 h, uint32 v, bool exclusive) {
+            return {Type::VDP2UpdateResolution, {.updateResolution = {.h = h, .v = v, .exclusive = exclusive}}};
         }
 
         static VDP2RenderEvent VDP2BeginFrame() {
@@ -554,17 +573,18 @@ private:
             alignas(16) std::array<Color888, kVDP2CRAMSize / sizeof(uint16)> CRAMCache;
         } vdp2;
 
-        uint8 displayFB;
+        VDP1RegTVMR tvmr;
 
         void Reset() {
             vdp2.regs.Reset();
             vdp2.mem.Reset();
             vdp2.CRAMCache.fill({.u32 = 0});
-            displayFB = 0;
+            tvmr.Reset();
         }
 
         void EnqueueEvent(VDP2RenderEvent &&event) {
             switch (event.type) {
+            case VDP2RenderEvent::Type::VDP1WriteTVMR:
             case VDP2RenderEvent::Type::VDP2VRAMWriteByte:
             case VDP2RenderEvent::Type::VDP2VRAMWriteWord:
             case VDP2RenderEvent::Type::VDP2CRAMWriteByte:
@@ -678,11 +698,8 @@ private:
     // Retrieves the current set of VDP1 registers.
     const VDP1Regs &VDP1GetRegs() const;
 
-    // Retrieves the current index of the VDP1 display framebuffer.
-    uint8 VDP1GetDisplayFBIndex() const;
-
-    // Retrieves a reference to the current VDP1 draw framebuffer in use by the renderer.
-    std::array<SpriteFB, 2> &VDP1GetRendererDrawFB(bool altFB);
+    // Retrieves a reference to the current VDP1 FBRAM in use by the renderer.
+    SpriteFB &VDP1GetRendererFBRAM(bool altFB, uint8 fbIndex);
 
     // Erases the current VDP1 display framebuffer.
     template <bool countCycles>
@@ -973,6 +990,9 @@ private:
     // Retrieves the current set of VDP2 registers.
     const VDP2Regs &VDP2GetRegs() const;
 
+    // Retrieves the current VDP1 TVMR register for use in the VDP2 renderer.
+    const VDP1RegTVMR &VDP2GetVDP1TVMR() const;
+
     // Retrieves the current VDP2 VRAM array.
     std::array<uint8, kVDP2VRAMSize> &VDP2GetVRAM();
 
@@ -1085,10 +1105,11 @@ private:
     // Draws a pixel on the sprite layer of the current VDP2 scanline.
     //
     // x is the X coordinate of the pixel to draw.
-    // regs2 is a reference to the set of VDP2 registers to use
+    // regs2 is a reference to the set of VDP2 registers to use.
+    // tvmr is a reference to the VDP1 TVMR register to use.
     // params contains the sprite layer's parameters.
-    // spriteFB is a reference to the sprite framebuffer to read from.
-    // spriteFBOffset is the offset into the buffer of the pixel to read.
+    // fbram is a reference to the sprite framebuffer to read from.
+    // fbramOffset is the offset into the buffer of the pixel to read.
     //
     // colorMode is the CRAM color mode.
     // altField selects the complementary field when rendering deinterlaced frames
@@ -1096,8 +1117,8 @@ private:
     // applyMesh determines if the pixel to be applied is a transparent mesh pixel (true) or a regular sprite layer
     // pixel (false).
     template <uint32 colorMode, bool altField, bool transparentMeshes, bool applyMesh>
-    void VDP2DrawSpritePixel(uint32 x, const VDP2Regs &regs2, const SpriteParams &params, const SpriteFB &spriteFB,
-                             uint32 spriteFBOffset);
+    void VDP2DrawSpritePixel(uint32 x, const VDP2Regs &regs2, const VDP1RegTVMR &tvmr, const SpriteParams &params,
+                             const SpriteFB &fbram, uint32 fbramOffset);
 
     // Draws the current VDP2 scanline of the specified normal background layer.
     //
@@ -1346,14 +1367,16 @@ private:
 
     // Fetches sprite data based on the current sprite mode.
     //
-    // regs2 is a reference to the set of VDP2 registers to use
-    // fb is the VDP1 framebuffer to read sprite data from.
-    // fbOffset is the offset into the framebuffer (in bytes) where the sprite data is located.
+    // regs2 is a reference to the set of VDP2 registers to use.
+    // tvmr is a reference to the VDP1 TVMR register to use.
+    // fbram is the VDP1 framebuffer to read sprite data from.
+    // fbramOffset is the offset into the framebuffer (in bytes) where the sprite data is located.
     //
     // applyMesh determines if the pixel to be fetched is a transparent mesh pixel (true) or a regular sprite layer
     // pixel (false).
     template <bool applyMesh>
-    SpriteData VDP2FetchSpriteData(const VDP2Regs &regs2, const SpriteFB &fb, uint32 fbOffset);
+    SpriteData VDP2FetchSpriteData(const VDP2Regs &regs2, const VDP1RegTVMR &tvmr, const SpriteFB &fbram,
+                                   uint32 fbramOffset);
 
     // Retrieves the Y display coordinate based on the current interlace mode.
     //

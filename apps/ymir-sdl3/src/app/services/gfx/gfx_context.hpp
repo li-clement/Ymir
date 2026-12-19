@@ -7,7 +7,7 @@
 #include <imgui.h>
 
 #include <functional>
-#include <vector>
+#include <optional>
 
 namespace app::gfx {
 
@@ -144,6 +144,28 @@ public:
     virtual util::VoidResult<> DrawTextureRotated(TextureID id, const FRect &srcRect, const FRect &dstRect,
                                                   double rotAngle, const FPoint2D *anchorPoint = nullptr) = 0;
 
+    /// @brief Acquires the most recent display frame drawn the hardware-accelerated VDP renderer.
+    /// This may involve barrier transitions, locking the texture or other such mechanisms.
+    /// @return the texture specifications of the latest display frame, or `std::nullopt` if there is no display texture
+    /// available
+    virtual std::optional<DisplayTextureSpec> AcquireCurrentDisplayOutputTexture() = 0;
+
+    /// @brief Releases the most recent display frame drawn by the hardware-accelerated VDP renderer.
+    /// Must be invoked after acquiring and using the frame.
+    virtual void ReleaseCurrentDisplayOutputTexture() = 0;
+
+    /// @brief Resets the display frame manager.
+    /// Must be invoked after the hardware-accelerated VDP renderer is destroyed to clear stale graphics API object
+    /// references.
+    virtual void ResetDisplayOutputTextures() = 0;
+
+    /// @brief Downloads the latest display output texture into the given buffer.
+    /// The texture is 704x512 with R8G8B8A8_UNORM pixels.
+    /// @param[in] buffer the buffer to copy the frame into
+    /// @param[in] size the size of the buffer
+    /// @return the number of bytes copied on success, 0 when using a software renderer, or an error message on failure
+    virtual util::ValueResult<size_t> DownloadDisplayOutputTexture(void *buffer, size_t size) = 0;
+
     /// @brief Changes the frame presentation mode.
     /// @param[in] mode the new frame presentation mode
     /// @return nothing on success, an error message on failure
@@ -154,20 +176,8 @@ public:
     /// If failed, it's highly likely that the device was destroyed and needs to be reinitialized.
     virtual util::ValueResult<PresentResult> Present() = 0;
 
-protected:
-    /// @brief Retrieves the next free texture ID.
-    /// @return a free texture ID
-    TextureID GetNextTextureID();
-
-    /// @brief Releases the given texture ID for reuse.
-    /// @param[in] id the texture ID to free
-    void FreeTextureID(TextureID id);
-
 private:
     Backend m_backend;
-
-    std::vector<TextureID> m_freeTextureIDs;
-    TextureID m_nextTextureID = 0;
 };
 
 } // namespace app::gfx

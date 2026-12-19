@@ -197,8 +197,6 @@ struct SharedContext {
     AudioSystem audioSystem;
     std::chrono::steady_clock::time_point lastVolumeChangeTime;
 
-    float displayScale = 1.0f;
-
     struct DisplayInfo {
         std::string name;
         SDL_Rect bounds;
@@ -291,18 +289,22 @@ struct SharedContext {
             resolutionChanged = true;
         }
 
-        // Staging framebuffers -- emu renders to one, GUI copies to other
+        // Display framebuffers -- emu renders to one, GUI displays the other
         // Allocated at maximum internal resolution scale (4x) to avoid reallocation
         static constexpr uint32 kMaxInternalScale = 4;
-        std::array<std::array<uint32, ymir::vdp::kMaxResH * kMaxInternalScale * ymir::vdp::kMaxResV * kMaxInternalScale>, 2> framebuffers;
+        using Framebuffer =
+            std::array<uint32, ymir::vdp::kMaxResH * kMaxInternalScale * ymir::vdp::kMaxResV * kMaxInternalScale>;
+        std::array<Framebuffer, 2> framebuffers;
+        size_t currBackFramebuffer = 0;
         std::mutex mtxFramebuffer;
         bool updated = false;
 
-        void CopyFramebufferToTexture(void *data, size_t pitch) {
+        void CopyFramebufferToTexture(void *data, size_t pitch) const {
             auto pixelData = static_cast<uint32 *>(data);
             SDL_Rect area{.x = 0, .y = 0, .w = (int)width, .h = (int)height};
+            const auto &fb = framebuffers[currBackFramebuffer ^ 1u];
             for (uint32 y = 0; y < height; y++) {
-                std::copy_n(&framebuffers[1][y * width], width, &pixelData[y * pitch / sizeof(uint32)]);
+                std::copy_n(&fb[y * width], width, &pixelData[y * pitch / sizeof(uint32)]);
             }
         }
 
@@ -734,44 +736,6 @@ struct SharedContext {
         CDDriveTracer CDDrive;
         YGRTracer YGR;
     } tracers;
-
-    struct Fonts {
-        struct {
-            ImFont *regular = nullptr;
-            ImFont *bold = nullptr;
-        } sansSerif;
-
-        struct {
-            ImFont *regular = nullptr;
-            ImFont *bold = nullptr;
-        } monospace;
-
-        ImFont *display = nullptr;
-    } fonts;
-
-    struct FontSizes {
-        float small = 14.0f;
-        float medium = 16.0f;
-        float large = 20.0f;
-        float xlarge = 28.0f;
-
-        float display = 64.0f;
-        float displaySmall = 24.0f;
-    } fontSizes;
-
-    struct Colors {
-        ImVec4 good{0.25f, 1.00f, 0.41f, 1.00f};
-        ImVec4 notice{1.00f, 0.71f, 0.25f, 1.00f};
-        ImVec4 warn{1.00f, 0.41f, 0.25f, 1.00f};
-
-        ImVec4 purple{0.93f, 0.51f, 1.00f, 1.00f};
-        ImVec4 blue{0.51f, 0.51f, 1.00f, 1.00f};
-        ImVec4 cyan{0.25f, 0.81f, 1.00f, 1.00f};
-        ImVec4 green{0.25f, 1.00f, 0.41f, 1.00f};
-        ImVec4 yellow{1.00f, 0.88f, 0.25f, 1.00f};
-        ImVec4 orange{1.00f, 0.71f, 0.25f, 1.00f};
-        ImVec4 red{1.00f, 0.41f, 0.25f, 1.00f};
-    } colors;
 
     struct Images {
         struct Image {

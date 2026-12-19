@@ -11,9 +11,9 @@
 #endif
 
 #if YMIR_PLATFORM_HAS_VULKAN
-// #include "gfx_context_spec_vulkan.hpp"
+    #include "gfx_context_spec_vulkan.hpp"
 #endif
 
 #if YMIR_PLATFORM_HAS_METAL
-// #include "gfx_context_spec_metal.hpp"
+    #include "gfx_context_spec_metal.hpp"
 #endif

@@ -76,13 +76,22 @@ EmuEvent UseNullVDPRenderer(util::Event &event) {
     });
 }
 
-EmuEvent SwitchVDPRenderer() {
+EmuEvent SwitchVDPRenderer(bool verbose) {
     return RunFunction([=](SharedContext &ctx) {
+        auto notifySuccess = [&](std::string message) {
+            if (verbose) {
+                ctx.DisplayMessage(message);
+            } else {
+                devlog::info<grp::base>("{}", message);
+            }
+        };
+
+        auto &svc = ctx.serviceLocator.GetRequired<services::GraphicsService>();
+        gfx::IGraphicsContext &gfxCtx = svc.GetGraphicsContext();
+
         auto &settings = ctx.serviceLocator.GetRequired<Settings>();
         auto &vdp = ctx.saturn.instance->VDP;
         if (settings.video.useHardwareAcceleration) {
-            auto &svc = ctx.serviceLocator.GetRequired<services::GraphicsService>();
-            const gfx::IGraphicsContext &gfxCtx = svc.GetGraphicsContext();
             const gfx::Backend backend = gfxCtx.GetBackend();
             switch (backend) {
 #if YMIR_PLATFORM_HAS_DIRECT3D
@@ -91,7 +100,8 @@ EmuEvent SwitchVDPRenderer() {
                 if (auto *dx12Ctx = gfxCtx.As<gfx::Direct3D12GraphicsContext>()) {
                     auto result = vdp.UseDirect3D12Renderer(dx12Ctx->GetDevice());
                     if (result) {
-                        ctx.DisplayMessage("Direct3D 12 renderer initialized successfully");
+                        ctx.screen.frameReadyEvent.Set(); // unblock main thread in case video sync is enabled
+                        notifySuccess("Direct3D 12 renderer initialized successfully");
                         return;
                     }
                     ctx.DisplayMessage(
@@ -119,7 +129,8 @@ EmuEvent SwitchVDPRenderer() {
         // Fall back to software renderer if not using GPU acceleration or the hardware renderer failed to initialize
         if (vdp.GetRenderer().GetType() != vdp::VDPRendererType::Software) {
             vdp.UseSoftwareRenderer();
-            ctx.DisplayMessage("Software renderer initialized successfully");
+            gfxCtx.ResetDisplayOutputTextures();
+            notifySuccess("Software renderer initialized successfully");
         }
     });
 }
@@ -633,7 +644,7 @@ EmuEvent SetEmulateSH2Cache(bool enable) {
 
 EmuEvent SetSH2ClockFactor(uint32 factor) {
     return RunFunction(
-        [=](SharedContext &ctx) { ctx.saturn.instance->SetSH2ClockFactor(RatioU32::FromPercentage(factor)); });
+        [=](SharedContext &ctx) { ctx.saturn.instance->SetSH2ClockFactor(Ratio::FromPercentage(factor)); });
 }
 
 EmuEvent SetCDBlockLLE(bool enable) {

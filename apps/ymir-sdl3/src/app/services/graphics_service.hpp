@@ -1,6 +1,7 @@
 #pragma once
 
 #include <app/settings.hpp>
+#include <app/shared_context.hpp>
 
 #include "gfx/gfx_context.hpp"
 #include "gfx/gfx_gui_types.hpp"
@@ -16,6 +17,18 @@
 #include <optional>
 #include <unordered_map>
 #include <vector>
+
+// -----------------------------------------------------------------------------
+// Forward declarations
+
+namespace ymir::vdp {
+
+class VDP;
+
+} // namespace ymir::vdp
+
+// -----------------------------------------------------------------------------
+// Implementation
 
 namespace app::services {
 
@@ -34,8 +47,12 @@ struct GraphicsContextSpec {
 /// @brief Provides services for managing graphics resources.
 class GraphicsService {
 public:
-    GraphicsService(Settings &settings);
+    GraphicsService(SharedContext &context, Settings &settings);
     ~GraphicsService();
+
+    /// @brief Registers hardware renderer callbacks with the given VDP instance.
+    /// @param[in] vdp the VDP object
+    void RegisterHardwareRendererCallbacks(ymir::vdp::VDP &vdp);
 
     /// @brief Initializes a graphics context.
     /// `gfx::Backend::Null` cannot be created this way. Use `DestroyGraphicsContext()` to use it.
@@ -61,6 +78,13 @@ public:
     /// @return the current graphics backend in use
     gfx::Backend GetGraphicsContextBackend() const {
         return m_gfxContext->GetBackend();
+    }
+
+    /// @brief Retrieves a reference to the currently instantiated graphics context.
+    /// This is intended to grant access to low-level graphics API objects where needed.
+    /// @return a reference to the graphics context
+    gfx::IGraphicsContext &GetGraphicsContext() {
+        return *m_gfxContext;
     }
 
     /// @brief Retrieves a reference to the currently instantiated graphics context.
@@ -144,6 +168,11 @@ public:
                                           const gfx::FRect &dstRect, double rotAngle,
                                           const gfx::FPoint2D *anchorPoint = nullptr);
 
+    /// @brief Retrieves the context's texture ID for the given texture handle.
+    /// @param[in] handle the texture
+    /// @return the corresponding texture ID in the underlying graphics context
+    gfx::TextureID GetTextureID(gfx::GUITextureHandle handle) const;
+
     /// @brief Retrieves the ImGui texture ID for the given texture handle.
     /// @param[in] handle the texture
     /// @return the corresponding ImGui texture ID
@@ -165,6 +194,7 @@ public:
     util::ValueResult<gfx::PresentResult> Present();
 
 private:
+    SharedContext &m_context;
     Settings &m_settings;
     std::unique_ptr<gfx::IGraphicsContext> m_gfxContext;
 

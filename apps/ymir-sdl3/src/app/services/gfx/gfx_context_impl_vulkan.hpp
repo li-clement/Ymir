@@ -4,13 +4,16 @@
 
 namespace app::gfx {
 
-struct VulkanGraphicsContextSpec {};
+struct VulkanGraphicsContextSpec;
 
 class VulkanGraphicsContext final : public IGraphicsContext {
+    struct Impl;
+
 public:
     static constexpr Backend kBackend = Backend::Vulkan;
 
-    VulkanGraphicsContext();
+    VulkanGraphicsContext(const VulkanGraphicsContextSpec &spec);
+    ~VulkanGraphicsContext();
 
     /// @brief Creates a Vulkan graphics context.
     /// @param[in] spec the backend specifications
@@ -42,10 +45,18 @@ public:
     util::VoidResult<> DrawTextureRotated(TextureID id, const FRect &srcRect, const FRect &dstRect, double rotAngle,
                                           const FPoint2D *anchorPoint = nullptr) override;
 
+    std::optional<DisplayTextureSpec> AcquireCurrentDisplayOutputTexture() override;
+    void ReleaseCurrentDisplayOutputTexture() override;
+    void ResetDisplayOutputTextures() override;
+    util::ValueResult<size_t> DownloadDisplayOutputTexture(void *buffer, size_t size) override;
+
     util::VoidResult<> SetPresentMode(PresentMode mode) override;
     util::ValueResult<PresentResult> Present() override;
 
 private:
+    std::unique_ptr<Impl> m_impl;
+
+    bool m_imguiInitialized = false;
 };
 
 } // namespace app::gfx

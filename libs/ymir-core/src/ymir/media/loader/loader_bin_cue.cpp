@@ -334,6 +334,22 @@ static std::optional<CueSheet> LoadSheet(std::filesystem::path cuePath, CbLoader
         errorMsg("BIN/CUE: No FILE specified");
         return std::nullopt;
     }
+    if (sheet.tracks.empty()) {
+        errorMsg("BIN/CUE: No TRACK specified");
+        return std::nullopt;
+    }
+    for (CueTrack &track : sheet.tracks) {
+        if (track.indexes.empty()) {
+            errorMsg(fmt::format("BIN/CUE: TRACK {} has no INDEX specified", track.number));
+            return std::nullopt;
+        }
+        const auto itTrack01 = std::find_if(track.indexes.begin(), track.indexes.end(),
+                                            [](const CueIndex &index) { return index.number == 1; });
+        if (itTrack01 == track.indexes.end()) {
+            errorMsg(fmt::format("BIN/CUE: TRACK {} is missing INDEX 01", track.number));
+            return std::nullopt;
+        }
+    }
 
     return sheet;
 }
@@ -371,6 +387,14 @@ bool Load(std::filesystem::path cuePath, Disc &disc, bool preloadToRAM, CbLoader
 
                 std::shared_ptr<IBinaryReader> fileReader;
                 std::error_code err{};
+
+                auto loadFile = [&] {
+                    if (preloadToRAM) {
+                        fileReader = std::make_shared<MemoryBinaryReader>(file.path, err);
+                    } else {
+                        fileReader = std::make_shared<MemoryMappedBinaryReader>(file.path, err);
+                    }
+                };
 
                 if (file.format == "MP3" || file.format == "OGG") {
                     // MP3 or OGG files have to be fully preloaded as they cannot be randomly accessed without being
@@ -482,6 +506,8 @@ bool Load(std::filesystem::path cuePath, Disc &disc, bool preloadToRAM, CbLoader
                 } else if (file.format == "WAVE") {
                     // Check if wave file is raw, uncompressed 16-bit PCM stereo at 44100 Hz and grab a subview if so
                     [&] {
+                        loadFile();
+
                         std::array<uint8, 4> buf{};
 
                         auto readBuf = [&](uintmax_t offset, std::span<uint8> out) {
@@ -598,11 +624,7 @@ bool Load(std::filesystem::path cuePath, Disc &disc, bool preloadToRAM, CbLoader
                         }
                     }();
                 } else {
-                    if (preloadToRAM) {
-                        fileReader = std::make_shared<MemoryBinaryReader>(file.path, err);
-                    } else {
-                        fileReader = std::make_shared<MemoryMappedBinaryReader>(file.path, err);
-                    }
+                    loadFile();
                 }
 
                 if (err) {

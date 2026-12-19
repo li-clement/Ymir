@@ -6,26 +6,22 @@
 ##   Vulkan - SPIR-V
 ##   Metal - SPIR-V -> MetalLib
 ##
-## Requires either DXC (DirectX Shader Compiler) or shaderc.
-## On Windows, DXC is mandatory as Direct3D 12 can only consume DXIL shaders.
-## On Linux and macOS, either DXC or shaderc are accepted.
+## Requires DXC (DirectX Shader Compiler) on all platforms.
+## glslc (shaderc) cannot be used as it lacks support for several modern HLSL
+## features, including 64-bit integers, that some shaders rely on.
 ##
 ## When locating DXC, this script prefers the compiler included with Vulkan SDK
 ## as it supports SPIR-V. It falls back to system-provided DXC otherwise, such
 ## as Visual Studio's DXC which only targets DXIL (in which case the lack of
 ## SPIR-V support doesn't matter).
 ##
-## On macOS, DXC with SPIR-V support or shaderc is required for the first
-## compilation step. Later steps require metal and metallib.
+## On macOS, DXC with SPIR-V support is required for the first compilation step.
+## Later steps require metal and metallib.
 ##
 ## Outputs:
 ##   DXC_EXECUTABLE (STRING): path to DXC executable
 ##   DXC_DXIL_SUPPORTED (BOOL): whether the DXC executable can output DXIL
 ##   DXC_SPIRV_SUPPORTED (BOOL): whether the DXC executable can output SPIR-V
-##   SHADERC_EXECUTABLE (STRING): path to shaderc executable
-##   SPIRV_COMPILER_NAME (STRING): name of the program that will be used to
-##     compile shaders to SPIR-V, either "DXC" or "shaderc". Blank string if
-##     SPIR-V shader compilation is not supported.
 
 # Try to locate DXC in Vulkan SDK.
 find_program(DXC_EXECUTABLE_VULKAN
@@ -75,35 +71,39 @@ if (DXC_EXECUTABLE)
     endif ()
 endif ()
 
-# Try shaderc if DXC cannot be found or doesn't support SPIR-V.
-# Also search in Vulkan SDK for consistency and convenience.
-if (NOT DXC_EXECUTABLE OR NOT DXC_SPIRV_SUPPORTED)
-    find_program(SHADERC_EXECUTABLE
-        NAMES glslc
-        HINTS "$ENV{VULKAN_SDK}/bin" "$ENV{VULKAN_SDK}/bin64"
-    )
-endif ()
-
-# Bail out if neither executable could be found
-if (NOT DXC_EXECUTABLE AND NOT SHADERC_EXECUTABLE)
-    message(FATAL_ERROR "Could NOT find DXC nor shaderc. Cannot compile shaders.")
+# SPIR-V is required on systems other than Windows if Vulkan is supported. Bail out if that's not the case.
+if (NOT WIN32 AND Vulkan_FOUND AND NOT DXC_EXECUTABLE)
+    message(FATAL_ERROR "Could NOT find a shader compiler supporting SPIR-V. Cannot compile shaders.")
 endif ()
 
 if (APPLE)
-    ## TODO: find metal and metallib on macOS, bail out if they cannot be found
-endif ()
+    find_program(SPIRV_CROSS_EXECUTABLE NAMES spirv-cross)
+    if (NOT SPIRV_CROSS_EXECUTABLE)
+        message(FATAL_ERROR "Could NOT find spirv-cross. Cannot compile shaders for Metal.")
+    endif ()
 
-# Check SPIR-V support
-set(SPIRV_COMPILER_NAME "")
-if (DXC_SPIRV_SUPPORTED)
-    set(SPIRV_COMPILER_NAME "DXC")
-elseif (SHADERC_EXECUTABLE)
-    set(SPIRV_COMPILER_NAME "shaderc")
-endif ()
-
-# SPIR-V is required on systems other than Windows if Vulkan is supported. Bail out if that's not the case.
-if (NOT WIN32 AND Vulkan_FOUND AND NOT SPIRV_COMPILER_NAME)
-    message(FATAL_ERROR "Could NOT find a shader compiler supporting SPIR-V. Cannot compile shaders.")
+    find_program(XCRUN_EXECUTABLE NAMES xcrun)
+    if (XCRUN_EXECUTABLE)
+        execute_process(
+            COMMAND ${XCRUN_EXECUTABLE} -find metal
+            OUTPUT_VARIABLE METAL_EXECUTABLE
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        execute_process(
+            COMMAND ${XCRUN_EXECUTABLE} -find metallib
+            OUTPUT_VARIABLE METALLIB_EXECUTABLE
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+    endif ()
+    if (NOT METAL_EXECUTABLE OR NOT METALLIB_EXECUTABLE)
+        find_program(METAL_EXECUTABLE NAMES metal)
+        find_program(METALLIB_EXECUTABLE NAMES metallib)
+    endif ()
+    if (NOT METAL_EXECUTABLE OR NOT METALLIB_EXECUTABLE)
+        message(FATAL_ERROR "Could NOT find metal and metallib. Cannot compile shaders for Metal.")
+    endif ()
 endif ()
 
 # Output status
@@ -115,15 +115,8 @@ if (DXC_EXECUTABLE)
     if (DXC_SPIRV_SUPPORTED)
         message(STATUS "DXC supports SPIR-V shaders")
     endif ()
-endif ()
-if (SHADERC_EXECUTABLE)
-    message(STATUS "shaderc found: ${SHADERC_EXECUTABLE}")
-endif ()
-if (SPIRV_COMPILER_NAME)
-    message(STATUS "${SPIRV_COMPILER_NAME} will be used to compile shaders to SPIR-V")
-endif ()
-if (NOT DXC_EXECUTABLE AND NOT SHADERC_EXECUTABLE)
-    message(STATUS "DXC and shaderc not found. No shaders will be compiled.")
+else ()
+    message(STATUS "DXC not found. No shaders will be compiled.")
 
     # Define dummy no-op function to avoid breaking builds without Vulkan support
     function(compile_shader)
@@ -131,11 +124,6 @@ if (NOT DXC_EXECUTABLE AND NOT SHADERC_EXECUTABLE)
 
     return()
 endif ()
-
-## TODO: refactor function to use either DXC or shaderc for SPIR-V
-## while at it, extract DXC -> DXIL generators to a function to set up the structure for metal+metallib
-## TODO: generate deps using DXC or shaderc
-
 
 ################################################################################
 ## Helper functions
@@ -293,28 +281,8 @@ function(_shader_make_generate_depfile_command)
             "${ARG_SOURCE}"
         )
         set(${ARG_OUT_COMMAND} ${_command} PARENT_SCOPE)
-    elseif (SHADERC_EXECUTABLE)
-        _shader_get_glslc_args_for_profile(
-            OUT_STAGE _glslc_stage
-            OUT_TARGET_ENV _glslc_target_env
-            PROFILE ${ARG_PROFILE}
-        )
-        set(_command COMMAND "${SHADERC_EXECUTABLE}"
-            -x hlsl
-            "-fshader-stage=${_glslc_stage}"
-            "--target-env=${_glslc_target_env}"
-            "-M" "${ARG_SOURCE}"
-            "-o" "${ARG_DEPFILE}"
-            "-fentry-point=${ARG_ENTRYPOINT}"
-            ${_include_paths_args}
-            ${_macro_args}
-        )
-        set(${ARG_OUT_COMMAND} ${_command} PARENT_SCOPE)
     else ()
-        message(FATAL_ERROR
-            "Neither DXC nor shaderc are available. "
-            "Cannot generate dependency list command"
-        )
+        message(FATAL_ERROR "DXC is not available. Cannot generate dependency list command.")
     endif ()
 endfunction()
 
@@ -404,6 +372,9 @@ function(_shader_make_compile_dxil_command)
                 ${_compile_flags}
                 ${_include_paths_args}
                 ${_macro_args}
+                "-DVK_BINDING(b,s)="
+                "-DVK_LOCATION(l)="
+                "-DVK_PUSH_CONSTANT="
                 -Fo "${ARG_DESTINATION}"
                 "${ARG_SOURCE}"
             PARENT_SCOPE
@@ -481,7 +452,7 @@ function(_shader_make_compile_spirv_command)
     list(TRANSFORM ARG_INCLUDE_PATHS PREPEND "-I" OUTPUT_VARIABLE _include_paths_args)
     list(TRANSFORM ARG_MACROS PREPEND "-D" OUTPUT_VARIABLE _macro_args)
 
-    if (${SPIRV_COMPILER_NAME} STREQUAL "DXC")
+    if (DXC_SPIRV_SUPPORTED)
         set(_compile_flags "")
         if (CMAKE_BUILD_TYPE STREQUAL "Debug")
             list(APPEND _compile_flags "-fspv-debug=vulkan-with-source")
@@ -498,37 +469,64 @@ function(_shader_make_compile_spirv_command)
                 ${_compile_flags}
                 ${_include_paths_args}
                 ${_macro_args}
+                "-DVK_BINDING(b,s)=vk::binding(b,s)"
+                "-DVK_LOCATION(l)=vk::location(l)"
+                "-DVK_PUSH_CONSTANT=vk::push_constant"
                 -Fo "${ARG_DESTINATION}"
                 "${ARG_SOURCE}"
             PARENT_SCOPE
         )
-    elseif (${SPIRV_COMPILER_NAME} STREQUAL "shaderc")
-        set(_compile_flags "")
-        if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-            list(APPEND _compile_flags "-O0" "-g")
-        else ()
-            list(APPEND _compile_flags "-O")
-        endif ()
-        # if (NOT ARG_INCLUDE_REFLECTION)
-        #     TODO: invoke spirv-opt --strip-debug
-        # endif ()
+    else ()
+        set(${ARG_OUT_COMMAND} "" PARENT_SCOPE)
+    endif ()
+endfunction()
 
-        _shader_get_glslc_args_for_profile(
-            OUT_STAGE _glslc_stage
-            OUT_TARGET_ENV _glslc_target_env
-            PROFILE ${ARG_PROFILE}
+# _shader_make_compile_metal_command(
+#     OUT_COMMAND <variable>
+#     SPIRV_SOURCE <path_to_spv>
+#     METAL_DESTINATION <path_to_output_metal>
+#     AIR_DESTINATION <path_to_output_air>
+#     METALLIB_DESTINATION <path_to_output_metallib>
+#     ENTRYPOINT <string>
+#     PROFILE <string>
+# )
+function(_shader_make_compile_metal_command)
+    set(options)
+    set(oneValueArgs
+        OUT_COMMAND
+        SPIRV_SOURCE
+        METAL_DESTINATION
+        AIR_DESTINATION
+        METALLIB_DESTINATION
+        ENTRYPOINT
+        PROFILE
+    )
+    set(multiValueArgs)
+    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    if (APPLE AND SPIRV_CROSS_EXECUTABLE AND METAL_EXECUTABLE AND METALLIB_EXECUTABLE)
+        set(_metal_compile_flags "")
+        if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+            list(APPEND _metal_compile_flags "-gline-tables-only" "-MO")
+        else ()
+            list(APPEND _metal_compile_flags "-O3")
+        endif ()
+
+        set(${ARG_OUT_COMMAND}
+            COMMAND "${SPIRV_CROSS_EXECUTABLE}"
+                "${ARG_SPIRV_SOURCE}"
+                --msl
+                --msl-version 20200  # for 64-bit integers
+                --output "${ARG_METAL_DESTINATION}"
+            COMMAND "${METAL_EXECUTABLE}"
+                ${_metal_compile_flags}
+                -c "${ARG_METAL_DESTINATION}"
+                -o "${ARG_AIR_DESTINATION}"
+            COMMAND "${METALLIB_EXECUTABLE}"
+                "${ARG_AIR_DESTINATION}"
+                -o "${ARG_METALLIB_DESTINATION}"
+            PARENT_SCOPE
         )
-        set(_command COMMAND "${SHADERC_EXECUTABLE}"
-            -x hlsl
-            "-fshader-stage=${_glslc_stage}"
-            "--target-env=${_glslc_target_env}"
-            "-fentry-point=${ARG_ENTRYPOINT}"
-            ${_include_paths_args}
-            ${_macro_args}
-            "-o" "${ARG_DESTINATION}"
-            "${ARG_SOURCE}"
-        )
-        set(${ARG_OUT_COMMAND} ${_command} PARENT_SCOPE)
     else ()
         set(${ARG_OUT_COMMAND} "" PARENT_SCOPE)
     endif ()
@@ -656,8 +654,8 @@ function(compile_shader)
     endif ()
 
     # Apply variant name suffix if specified
-    if (ARG_VARIANT_NAME)
-        set(_final_name "${_base_name}_${ARG_VARIANT_NAME}")
+    if (NOT "${ARG_VARIANT}" STREQUAL "")
+        set(_final_name "${_base_name}_${ARG_VARIANT}")
     else ()
         set(_final_name "${_base_name}")
     endif ()
@@ -715,11 +713,22 @@ function(compile_shader)
     endif ()
 
     if (APPLE)
-        # TODO: add additional commands to ${_compile_commands}:
-        # - use spirv-tools to convert SPIR-V to Metal
-        # - use metal to compile the shader
-        # - use metallib to package shader
-        # TODO: add .metallib file to _outputs
+        set(_out_metal_path "${_out_shader_path}.metal")
+        set(_out_air_path "${_out_shader_path}.air")
+        set(_out_metallib_path "${_out_shader_path}.metallib")
+        _shader_make_compile_metal_command(
+            OUT_COMMAND _metal_compile_command
+            SPIRV_SOURCE "${_out_spirv_path}"
+            METAL_DESTINATION "${_out_metal_path}"
+            AIR_DESTINATION "${_out_air_path}"
+            METALLIB_DESTINATION "${_out_metallib_path}"
+            ENTRYPOINT ${ARG_ENTRYPOINT}
+            PROFILE ${ARG_PROFILE}
+        )
+        if (_metal_compile_command)
+            list(APPEND _compile_commands ${_metal_compile_command})
+            list(APPEND _outputs "${_out_metallib_path}")
+        endif ()
     endif ()
 
 
@@ -740,6 +749,7 @@ function(compile_shader)
 
             DEPFILE "${_dep_file}"
             COMMENT "Compiling ${_source_abs_path} to ${_outputs}"
+            VERBATIM
         )
     else()
         # Fallback for generators without DEPFILE support
@@ -749,6 +759,10 @@ function(compile_shader)
             "will not be detected automatically. You must reconfigure the project "
             "after modifying include relationships."
         )
+
+        # Make sure the dir for the dep file exists
+        get_filename_component(_dep_dir "${_dep_file}" DIRECTORY)
+        file(MAKE_DIRECTORY "${_dep_dir}")
 
         # Generate dependency file
         execute_process(
@@ -764,8 +778,9 @@ function(compile_shader)
 
         # Parse dependency file
         file(READ "${_dep_file}" _depfile_contents)
-        string(REGEX REPLACE "^[^:]*:" "" _deps_raw "${_depfile_contents}")
-        string(REGEX REPLACE "[ \\\n]+" ";" _deps_raw "${_deps_raw}")
+        string(REGEX REPLACE "^.*:[ \t]+" "" _deps_raw "${_depfile_contents}")
+        string(REGEX REPLACE "\\\\[\r\n]+" "" _deps_raw "${_deps_raw}")
+        string(REGEX REPLACE "[ \t\r\n]+" ";" _deps_raw "${_deps_raw}")
         list(FILTER _deps_raw EXCLUDE REGEX "^$")
 
         # Normalize paths
@@ -781,6 +796,7 @@ function(compile_shader)
             ${_compile_commands}
             DEPENDS ${_deps}
             COMMENT "Compiling ${_source_abs_path} to ${_outputs}"
+            VERBATIM
         )
     endif()
 

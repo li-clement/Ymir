@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx_context.hpp"
+#include "gfx_texture_id_manager.hpp"
 
 #include <SDL3/SDL_render.h>
 
@@ -52,6 +53,11 @@ public:
     util::VoidResult<> DrawTextureRotated(TextureID id, const FRect &srcRect, const FRect &dstRect, double rotAngle,
                                           const FPoint2D *anchorPoint = nullptr) override;
 
+    std::optional<DisplayTextureSpec> AcquireCurrentDisplayOutputTexture() override;
+    void ReleaseCurrentDisplayOutputTexture() override;
+    void ResetDisplayOutputTextures() override;
+    util::ValueResult<size_t> DownloadDisplayOutputTexture(void *buffer, size_t size) override;
+
     util::VoidResult<> SetPresentMode(PresentMode mode) override;
     util::ValueResult<PresentResult> Present() override;
 
@@ -66,6 +72,7 @@ private:
         Texture2DSpec spec;
     };
     std::unordered_map<TextureID, TextureInstance> m_textures;
+    TextureIDManager m_texIDMgr;
 
     TextureInstance *GetTexture(TextureID id);
     const TextureInstance *GetTexture(TextureID id) const;

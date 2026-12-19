@@ -146,7 +146,7 @@ util::ValueResult<TextureID> SDLRendererGraphicsContext::CreateTexture(const Tex
     }
     SDL_SetTextureScaleMode(texture, ToSDL3Value(spec.filterMode));
 
-    const TextureID id = GetNextTextureID();
+    const TextureID id = m_texIDMgr.GetNextTextureID();
     assert(!m_textures.contains(id));
     m_textures[id] = {
         .texture = texture,
@@ -160,7 +160,7 @@ void SDLRendererGraphicsContext::DestroyTexture(TextureID id) {
     if (instance != nullptr) {
         SDL_DestroyTexture(instance->texture);
         m_textures.erase(id);
-        FreeTextureID(id);
+        m_texIDMgr.FreeTextureID(id);
     }
 }
 
@@ -193,7 +193,7 @@ util::VoidResult<> SDLRendererGraphicsContext::ResizeTexture(TextureID id, uint3
     SDL_Texture *newTexture =
         SDL_CreateTexture(m_renderer, ToSDL3Value(spec.format), ToSDL3Value(spec.access), width, height);
     if (newTexture == nullptr) {
-        return util::ErrorMessage{"Invalid texture handle"};
+        return util::ErrorMessage{fmt::format("Could not create resized texture: {}", SDL_GetError())};
     }
 
     // Delete old texture and update parameters
@@ -222,6 +222,7 @@ SDLRendererGraphicsContext::UpdateTexture(TextureID id, const IRect *rect,
         area.y = rect->y;
         area.w = rect->w;
         area.h = rect->h;
+        areaPtr = &area;
     }
     if (instance->spec.access == TextureAccess::Streaming) {
         // Streaming textures can be locked and unlocked
@@ -238,6 +239,7 @@ SDLRendererGraphicsContext::UpdateTexture(TextureID id, const IRect *rect,
             area.y = 0;
             area.w = instance->spec.width;
             area.h = instance->spec.height;
+            areaPtr = &area;
         }
         const int stagingPitch = (((area.w * SDL_BYTESPERPIXEL(ToSDL3Value(instance->spec.format))) + 3) & ~3);
         const size_t stagingBufferSize = (size_t)area.h * stagingPitch;
@@ -307,6 +309,24 @@ util::VoidResult<> SDLRendererGraphicsContext::DrawTextureRotated(TextureID id, 
         return {};
     }
     return util::ErrorMessage{fmt::format("Failed to draw rotated texture: {}", SDL_GetError())};
+}
+
+std::optional<DisplayTextureSpec> SDLRendererGraphicsContext::AcquireCurrentDisplayOutputTexture() {
+    // Hardware-accelerated VDP rendering is not implemented for SDL Renderer
+    return std::nullopt;
+}
+
+void SDLRendererGraphicsContext::ReleaseCurrentDisplayOutputTexture() {
+    // Hardware-accelerated VDP rendering is not implemented for SDL Renderer
+}
+
+void SDLRendererGraphicsContext::ResetDisplayOutputTextures() {
+    // Hardware-accelerated VDP rendering is not implemented for SDL Renderer
+}
+
+util::ValueResult<size_t> SDLRendererGraphicsContext::DownloadDisplayOutputTexture(void *buffer, size_t size) {
+    // Hardware-accelerated VDP rendering is not implemented for SDL Renderer
+    return 0;
 }
 
 util::VoidResult<> SDLRendererGraphicsContext::SetPresentMode(PresentMode mode) {

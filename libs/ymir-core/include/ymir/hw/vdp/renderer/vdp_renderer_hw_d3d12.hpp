@@ -9,6 +9,8 @@ Requires Shader Model 6.0.
 
 #include <ymir/hw/vdp/renderer/vdp_renderer_hw_base.hpp>
 
+#include "vdp_renderer_hw_d3d12_callbacks.hpp"
+
 #include <ymir/util/result.hpp>
 
 #include <memory>
@@ -27,8 +29,7 @@ namespace ymir::vdp {
 /// kept alive for the lifetime of the renderer.
 class Direct3D12VDPRenderer : public HardwareVDPRendererBase {
     Direct3D12VDPRenderer(VDPState &state, const config::VDP2DebugRender &vdp2DebugRenderOptions,
-                          const config::VDP2AccessPatternsConfig &vdp2AccessPatternsConfig,
-                          core::Configuration::HardwareRenderer &hwRenderConfig);
+                          const config::VDP2AccessPatternsConfig &vdp2AccessPatternsConfig);
 
     util::VoidResult<> Initialize(ID3D12Device *device);
 
@@ -37,9 +38,17 @@ public:
 
     static util::ObjectResult<Direct3D12VDPRenderer>
     Create(VDPState &state, const config::VDP2DebugRender &vdp2DebugRenderOptions,
-           const config::VDP2AccessPatternsConfig &vdp2AccessPatternsConfig,
-           core::Configuration::HardwareRenderer &hwRenderConfig, ID3D12Device *device);
+           const config::VDP2AccessPatternsConfig &vdp2AccessPatternsConfig, ID3D12Device *device);
 
+    // -------------------------------------------------------------------------
+    // Configuration
+
+    Direct3D12RendererCallbacks HwCallbacks;
+
+protected:
+    void UpdateEnhancements() override;
+
+public:
     // -------------------------------------------------------------------------
     // Basics
 
@@ -106,10 +115,6 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;
-
-    const config::VDP2DebugRender &m_vdp2DebugRenderOptions;
-    const config::VDP2AccessPatternsConfig &m_vdp2AccessPatternsConfig;
-    core::Configuration::HardwareRenderer &m_hwRenderConfig;
 };
 
 } // namespace ymir::vdp

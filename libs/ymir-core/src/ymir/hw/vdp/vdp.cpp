@@ -11,7 +11,7 @@ VDP::VDP(core::Scheduler &scheduler, core::Configuration &config)
     , m_scheduler(scheduler) {
 
     config.system.videoStandard.Observe([this](VideoStandard videoStandard) { SetVideoStandard(videoStandard); });
-    config.system.sh2ClockFactor.Observe([this](RatioU32) {
+    config.system.sh2ClockFactor.Observe([this](Ratio) {
         m_state.regs2.TVMDDirty = true;
         UpdateResolution<false>();
     });
@@ -213,10 +213,9 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
     // VDP2 registers
     bus.MapNormal(
         0x5F8'0000, 0x5FB'FFFF, this,
-        [](uint32 address, void * /*ctx*/) -> uint8 {
-            address &= 0x1FF;
-            devlog::debug<grp::vdp1_regs>("Illegal 8-bit VDP2 register read from {:05X}", address);
-            return 0;
+        [](uint32 address, void *ctx) -> uint8 {
+            const uint16 value = cast(ctx).VDP2ReadReg<true>(address & ~1u);
+            return value >> ((~address & 1u) * 8u);
         },
         [](uint32 address, void *ctx) -> uint16 { return cast(ctx).VDP2ReadReg<false>(address); },
         [](uint32 address, void *ctx) -> uint32 {
@@ -224,9 +223,12 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
             value |= cast(ctx).VDP2ReadReg<false>(address + 2) << 0u;
             return value;
         },
-        [](uint32 address, uint8 value, void * /*ctx*/) {
-            address &= 0x1FF;
-            devlog::debug<grp::vdp1_regs>("Illegal 8-bit VDP2 register write to {:05X} = {:02X}", address, value);
+        [](uint32 address, uint8 value, void *ctx) {
+            uint16 currValue = cast(ctx).VDP2ReadReg<true>(address & ~1u);
+            const uint16 shift = (~address & 1u) * 8u;
+            const uint16 mask = ~(0xFF << shift);
+            currValue = (currValue & mask) | (value << shift);
+            cast(ctx).VDP2WriteReg<true>(address & ~1u, currValue);
         },
         [](uint32 address, uint16 value, void *ctx) { cast(ctx).VDP2WriteReg<false>(address, value); },
         [](uint32 address, uint32 value, void *ctx) {
@@ -237,8 +239,8 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
     bus.MapSideEffectFree(
         0x5F8'0000, 0x5FB'FFFF, this,
         [](uint32 address, void *ctx) -> uint8 {
-            const uint16 value = cast(ctx).VDP2ReadReg<true>(address & ~1);
-            return value >> ((~address & 1) * 8u);
+            const uint16 value = cast(ctx).VDP2ReadReg<true>(address & ~1u);
+            return value >> ((~address & 1u) * 8u);
         },
         [](uint32 address, void *ctx) -> uint16 { return cast(ctx).VDP2ReadReg<true>(address); },
         [](uint32 address, void *ctx) -> uint32 {
@@ -247,11 +249,11 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
             return value;
         },
         [](uint32 address, uint8 value, void *ctx) {
-            uint16 currValue = cast(ctx).VDP2ReadReg<true>(address & ~1);
+            uint16 currValue = cast(ctx).VDP2ReadReg<true>(address & ~1u);
             const uint16 shift = (~address & 1) * 8u;
             const uint16 mask = ~(0xFF << shift);
             currValue = (currValue & mask) | (value << shift);
-            cast(ctx).VDP2WriteReg<true>(address & ~1, currValue);
+            cast(ctx).VDP2WriteReg<true>(address & ~1u, currValue);
         },
         [](uint32 address, uint16 value, void *ctx) { cast(ctx).VDP2WriteReg<true>(address, value); },
         [](uint32 address, uint32 value, void *ctx) {
@@ -319,10 +321,10 @@ void VDP::DumpVDP2CRAM(std::ostream &out) const {
 }
 
 void VDP::DumpVDP1Framebuffers(std::ostream &out) const {
-    const uint8 dispFB = m_state.displayFB;
-    const uint8 drawFB = dispFB ^ 1;
-    out.write((const char *)m_state.spriteFB[drawFB].data(), m_state.spriteFB[drawFB].size());
-    out.write((const char *)m_state.spriteFB[dispFB].data(), m_state.spriteFB[dispFB].size());
+    const uint8 dispFB = m_state.fbIndex.display;
+    const uint8 drawFB = m_state.fbIndex.draw;
+    out.write((const char *)m_state.mem1.FBRAM[drawFB].data(), m_state.mem1.FBRAM[drawFB].size());
+    out.write((const char *)m_state.mem1.FBRAM[dispFB].data(), m_state.mem1.FBRAM[dispFB].size());
     m_renderer->DumpExtraVDP1Framebuffers(out);
 }
 
@@ -372,9 +374,9 @@ FORCE_INLINE void VDP::VDP1WriteReg(uint32 address, uint16 value) {
         if constexpr (!poke) {
             switch (address) {
             case 0x00: // TVMR
-                devlog::trace<grp::vdp1_regs>("Write to TVM={:d}{:d}{:d}", m_state.regs1.hdtvEnable,
-                                              m_state.regs1.fbRotEnable, m_state.regs1.pixel8Bits);
-                devlog::trace<grp::vdp1_regs>("Write to VBE={:d}", m_state.regs1.vblankErase);
+                devlog::trace<grp::vdp1_regs>("Write to TVM={:d}{:d}{:d}", m_state.regs1.tvmr.hdtvEnable,
+                                              m_state.regs1.tvmr.fbRotEnable, m_state.regs1.tvmr.pixel8Bits);
+                devlog::trace<grp::vdp1_regs>("Write to VBE={:d}", m_state.regs1.tvmr.vblankErase);
                 break;
             case 0x02: // FBCR
                 devlog::trace<grp::vdp1_regs>("Write to DIE={:d} DIL={:d}", m_state.regs1.dblInterlaceEnable,
@@ -385,6 +387,7 @@ FORCE_INLINE void VDP::VDP1WriteReg(uint32 address, uint16 value) {
             case 0x04: // PTMR
                 devlog::trace<grp::vdp1_regs>("Write to PTM={:d}", m_state.regs1.plotTrigger);
                 if (m_state.regs1.plotTrigger == 0b01) {
+                    const bool wasDrawing = m_VDP1CtlState.drawing;
                     VDP1BeginFrame();
 
                     // HACK: insert a delay to dodge some timing issues with games that trigger drawing too early
@@ -392,7 +395,9 @@ FORCE_INLINE void VDP::VDP1WriteReg(uint32 address, uint16 value) {
                     // - Fighter's History Dynamite
                     // - Cyberbots - Fullmetal Madness
                     // - Earthworm Jim 2
-                    if (m_state.VPhase != VerticalPhase::Active) {
+                    // Don't introduce a penalty when the VDP1 was already drawing. Dark Seed II interrupts drawing
+                    // constantly and overwrtes the command table shortly after each draw trigger.
+                    if (m_state.VPhase != VerticalPhase::Active && !wasDrawing) {
                         m_VDP1TimingPenaltyCycles += 25000;
                     }
                 }
@@ -479,8 +484,6 @@ void VDP::SaveState(savestate::VDPSaveState &state) const {
     state.vdp1State.doVBlankErase = m_VDP1CtlState.doVBlankErase;
     state.vdp1State.spilloverCycles = m_VDP1CtlState.spilloverCycles;
     state.vdp1State.timingPenalty = m_VDP1TimingPenaltyCycles;
-
-    state.renderer.displayFB = m_state.displayFB;
 }
 
 bool VDP::ValidateState(const savestate::VDPSaveState &state) const {
@@ -504,8 +507,6 @@ void VDP::LoadState(const savestate::VDPSaveState &state) {
     m_VDP1CtlState.doVBlankErase = state.vdp1State.doVBlankErase;
     m_VDP1CtlState.spilloverCycles = state.vdp1State.spilloverCycles;
     m_VDP1TimingPenaltyCycles = state.vdp1State.timingPenalty;
-
-    m_state.displayFB = state.renderer.displayFB;
 
     UpdateResolution<true>();
 
@@ -794,9 +795,9 @@ void VDP::BeginHPhaseRightBorder() {
 
     // Start erasing if we just entered VBlank IN
     if (m_state.regs2.VCNT == m_VTimings[m_VTimingField][static_cast<uint32>(VerticalPhase::Active)]) {
-        devlog::trace<grp::intr>("## HBlank IN + VBlank IN  VBE={:d}", m_state.regs1.vblankErase);
+        devlog::trace<grp::intr>("## HBlank IN + VBlank IN  VBE={:d}", m_state.regs1.tvmr.vblankErase);
 
-        m_VDP1CtlState.doVBlankErase = m_state.regs1.vblankErase;
+        m_VDP1CtlState.doVBlankErase = m_state.regs1.tvmr.vblankErase;
 
         // If we just entered the bottom blanking vertical phase, switch fields
         if (m_state.regs2.TVMD.LSMDn != InterlaceMode::None) {
@@ -829,7 +830,7 @@ void VDP::BeginHPhaseLeftBorder() {
         auto &ctx1 = m_VDP1CtlState;
 
         devlog::trace<grp::intr>("## HBlank end + VBlank OUT  FCM={:d} FCT={:d} VBE={:d} PTM={:d} changed={}",
-                                 m_state.regs1.fbSwapMode, m_state.regs1.fbSwapTrigger, m_state.regs1.vblankErase,
+                                 m_state.regs1.fbSwapMode, m_state.regs1.fbSwapTrigger, m_state.regs1.tvmr.vblankErase,
                                  m_state.regs1.plotTrigger, m_state.regs1.fbParamsChanged);
 
         bool erase = false;
@@ -933,7 +934,7 @@ void VDP::BeginVPhaseLastLine() {
 
     devlog::trace<grp::intr>("## VBlank OUT");
 
-    devlog::trace<grp::vdp2_render>("Begin VDP2 frame, VDP1 framebuffer {}", m_state.displayFB);
+    devlog::trace<grp::vdp2_render>("Begin VDP2 frame, VDP1 framebuffer {}", m_state.fbIndex.display);
 
     m_renderer->VDP2BeginFrame();
 
@@ -942,7 +943,8 @@ void VDP::BeginVPhaseLastLine() {
 }
 
 void VDP::VDP1SwapFramebuffer() {
-    devlog::trace<grp::vdp1>("Swapping framebuffers - draw {}, display {}", m_state.displayFB, m_state.displayFB ^ 1);
+    devlog::trace<grp::vdp1>("Swapping framebuffers - draw {}, display {}", m_state.fbIndex.display,
+                             m_state.fbIndex.draw);
 
     m_state.regs1.prevCommandAddress = m_state.regs1.currCommandAddress;
     m_state.regs1.prevFrameEnded = m_state.regs1.currFrameEnded;
@@ -958,7 +960,7 @@ void VDP::VDP1SwapFramebuffer() {
     // Renderers may rely on this flag to determine which framebuffer to read when rendering the sprite layer on VDP2,
     // and may use multithreading to draw VDP1 and VDP2 graphics. If the flag is flipped before the renderer has a
     // chance to process graphics, it may cause such renderers to display the incorrect VDP1 framebuffer on VDP2.
-    m_state.displayFB ^= 1;
+    m_state.fbIndex.Flip();
 
     if (bit::test<1>(m_state.regs1.plotTrigger)) {
         VDP1BeginFrame();
@@ -966,15 +968,17 @@ void VDP::VDP1SwapFramebuffer() {
 }
 
 void VDP::VDP1BeginFrame() {
-    devlog::trace<grp::vdp1>("Begin VDP1 frame on framebuffer {}", m_state.displayFB ^ 1);
+    devlog::trace<grp::vdp1>("Begin VDP1 frame on framebuffer {}", m_state.fbIndex.draw);
 
     // TODO: setup rendering
     // TODO: figure out VDP1 timings
 
     m_state.regs1.returnAddress = kVDP1NoReturn;
-    m_state.regs1.currCommandAddress = 0;
     m_state.regs1.nextCommandAddress = 0;
     m_state.regs1.currFrameEnded = false;
+
+    m_VDP1CtlState.spilloverCycles = 0;
+    m_VDP1TimingPenaltyCycles = 0;
 
     bool valid = !m_skipEmptyVDP1Table;
     if (!valid) {
@@ -999,7 +1003,7 @@ void VDP::VDP1BeginFrame() {
 }
 
 void VDP::VDP1EndFrame() {
-    devlog::trace<grp::vdp1>("End VDP1 frame on framebuffer {}", m_state.displayFB ^ 1);
+    devlog::trace<grp::vdp1>("End VDP1 frame on framebuffer {}", m_state.fbIndex.draw);
 
     m_VDP1CtlState.drawing = false;
     m_VDP1TimingPenaltyCycles = 0;
@@ -1036,6 +1040,7 @@ uint64 VDP::VDP1ProcessCommand() {
         }
         m_renderer->VDP1ExecuteCommand(cmdAddress, control);
         cycles += VDP1CalcCommandTiming(cmdAddress, control);
+        devlog::trace<grp::vdp1_cmd>("Command {:04X} @ {:05X} costs {} cycles", control.u16, cmdAddress, cycles);
     }
 
     // Go to the next command
@@ -1101,12 +1106,14 @@ uint64 VDP::VDP1ProcessCommand() {
 FORCE_INLINE uint64 VDP::VDP1CalcCommandTiming(uint32 cmdAddress, VDP1Command::Control control) {
     uint64 cycles = 0;
 
+    const VDP1State state = m_state.state1;
+
     // HACK: rough cost estimates
 
     auto lineTiming = [&](CoordS32 coordA, CoordS32 coordB) -> uint32 {
-        const uint32 width = abs(coordB.x() - coordA.x());
-        const uint32 height = abs(coordB.y() - coordA.y());
-        return std::max(width, height);
+        LineStepper line{coordA, coordB};
+        line.SystemClip(state.sysClipH, state.sysClipV);
+        return line.Length();
     };
 
     auto quadTiming = [&](CoordS32 coordA, CoordS32 coordB, CoordS32 coordC, CoordS32 coordD) -> uint32 {
@@ -1120,7 +1127,9 @@ FORCE_INLINE uint64 VDP::VDP1CalcCommandTiming(uint32 cmdAddress, VDP1Command::C
         return quadCycles;
     };
 
-    auto simpleQuadTiming = [&](uint32 width, uint32 height) -> uint32 { return width * height; };
+    auto simpleQuadTiming = [&](uint32 width, uint32 height) -> uint32 {
+        return std::min<uint32>(width, state.sysClipH) * std::min<uint32>(height, state.sysClipV);
+    };
 
     using enum VDP1Command::CommandType;
 
@@ -1277,6 +1286,10 @@ Dimensions VDP::Probe::GetResolution() const {
 
 InterlaceMode VDP::Probe::GetInterlaceMode() const {
     return m_vdp.m_state.regs2.TVMD.LSMDn;
+}
+
+uint8 VDP::Probe::GetSpriteDisplayFB() const {
+    return m_vdp.m_state.fbIndex.display;
 }
 
 const VDP1Regs &VDP::Probe::GetVDP1Regs() const {

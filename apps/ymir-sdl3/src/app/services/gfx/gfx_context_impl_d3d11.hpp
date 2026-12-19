@@ -42,6 +42,11 @@ public:
     util::VoidResult<> DrawTextureRotated(TextureID id, const FRect &srcRect, const FRect &dstRect, double rotAngle,
                                           const FPoint2D *anchorPoint = nullptr) override;
 
+    std::optional<DisplayTextureSpec> AcquireCurrentDisplayOutputTexture() override;
+    void ReleaseCurrentDisplayOutputTexture() override;
+    void ResetDisplayOutputTextures() override;
+    util::ValueResult<size_t> DownloadDisplayOutputTexture(void *buffer, size_t size) override;
+
     util::VoidResult<> SetPresentMode(PresentMode mode) override;
     util::ValueResult<PresentResult> Present() override;
 

@@ -225,7 +225,9 @@ add_library(ymir-core
     include/ymir/util/date_time.hpp
     include/ymir/util/dev_assert.hpp
     include/ymir/util/dev_log.hpp
+    include/ymir/util/dirty_bitmap.hpp
     include/ymir/util/event.hpp
+    include/ymir/util/fmt_ratio.hpp
     include/ymir/util/function_info.hpp
     include/ymir/util/hashing.hpp
     include/ymir/util/inline.hpp
@@ -302,6 +304,9 @@ add_library(ymir-core
 
     src/ymir/hw/vdp/renderer/vdp_renderer_sw.cpp
 
+    src/ymir/hw/vdp/renderer/common_hw/common_hw_defs.hpp
+    src/ymir/hw/vdp/renderer/common_hw/memory_usage_tracker.hpp
+
     src/ymir/media/cd_defs.cpp
     src/ymir/media/cd_interface.cpp
     src/ymir/media/cd_utils.cpp
@@ -377,6 +382,7 @@ if (WIN32)
             include/ymir/gpu/d3d12/d3d12_resource.hpp
             include/ymir/gpu/d3d12/d3d12_root_signature.hpp
             include/ymir/gpu/d3d12/d3d12_swap_chain.hpp
+            include/ymir/gpu/d3d12/d3d12_utils.hpp
 
             include/ymir/hw/vdp/renderer/vdp_renderer_hw_d3d12.hpp
 
@@ -386,6 +392,10 @@ if (WIN32)
             src/ymir/gpu/shaders/gpu_shaders_windows.cpp
 
             src/ymir/hw/vdp/renderer/vdp_renderer_hw_d3d12.cpp
+
+            src/ymir/hw/vdp/renderer/d3d12/d3d12_barrier_tracker.hpp
+            src/ymir/hw/vdp/renderer/d3d12/d3d12_dev_log.hpp
+            src/ymir/hw/vdp/renderer/d3d12/d3d12_upload_buffer.hpp
     )
 elseif (APPLE)
     target_sources(ymir-core PRIVATE
@@ -401,13 +411,66 @@ else ()
     )
 endif ()
 
+if (Vulkan_FOUND)
+    target_sources(ymir-core
+        PUBLIC
+            include/ymir/gpu/vulkan/vulkan_api.hpp
+            include/ymir/gpu/vulkan/vulkan_debug.hpp
+            include/ymir/gpu/vulkan/vulkan_descriptor_heap.hpp
+            include/ymir/gpu/vulkan/vulkan_descriptor_update_batch.hpp
+            include/ymir/gpu/vulkan/vulkan_memory.hpp
+            include/ymir/gpu/vulkan/vulkan_swap_chain.hpp
+            include/ymir/gpu/vulkan/vulkan_synchronization.hpp
+
+			PRIVATE
+            src/ymir/gpu/vulkan/vulkan_api.cpp
+            src/ymir/gpu/vulkan/vulkan_debug.cpp
+            src/ymir/gpu/vulkan/vulkan_descriptor_heap.cpp
+			src/ymir/gpu/vulkan/vulkan_descriptor_update_batch.cpp
+            src/ymir/gpu/vulkan/vulkan_memory.cpp
+            src/ymir/gpu/vulkan/vulkan_swap_chain.cpp
+            src/ymir/gpu/vulkan/vulkan_synchronization.cpp
+    )
+endif ()
+
 ## Compile VDP1 and VDP2 renderer shaders
 set(SHADER_INPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res/shaders")
 set(SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
+# The syntax for each entry is "<path>[|<variant>[|<macro>[|<macro[...]]]]"
+#   <path> is the path to the shader source code relative CMAKE_CURRENT_SOURCE_DIR
+#   <variant> specifies an optional variant name for the shader
+#   <macro> defines macros for that variant
 set(COMPUTE_SHADER_SOURCES
-    res/shaders/src/vdp/vdp2_render_bgs_cs.hlsl
+    res/shaders/src/vdp/cs_vdp1_erase.hlsl
+    res/shaders/src/vdp/cs_vdp1_fbram_write.hlsl
+
+    res/shaders/src/vdp/cs_vdp2_compose.hlsl
+    res/shaders/src/vdp/cs_vdp2_render_bgs.hlsl
+    res/shaders/src/vdp/cs_vdp2_render_sprite.hlsl
 )
+
+# Generate shader specializations
+foreach (_transparent_mesh RANGE 1)
+    set(_macros_transparent_mesh "POLYSPEC_TRANSPARENT_MESH=${_transparent_mesh}")
+
+    # Polygon drawing
+    foreach (_shading_mode RANGE 3)
+        set(_variant_name "${_transparent_mesh}_${_shading_mode}")
+        set(_macros_shading_mode "POLYSPEC_SHADING_MODE=${_shading_mode}")
+        set(_macros "${_macros_transparent_mesh}|${_macros_shading_mode}")
+        list(APPEND COMPUTE_SHADER_SOURCES "res/shaders/src/vdp/cs_vdp1_polydraw.hlsl|${_variant_name}|${_macros}")
+    endforeach ()
+
+    # Output merger
+    foreach (_merge_mode RANGE 2)
+        set(_variant_name "${_transparent_mesh}_${_merge_mode}")
+        set(_macros_merge_mode "POLYSPEC_MERGE_MODE=${_merge_mode}")
+        set(_macros "${_macros_transparent_mesh}|${_macros_merge_mode}")
+        list(APPEND COMPUTE_SHADER_SOURCES "res/shaders/src/vdp/cs_vdp1_output_merger.hlsl|${_variant_name}|${_macros}")
+    endforeach ()
+endforeach ()
+
 ## TODO: add per-platform shader code if needed
 # if (WIN32)
 #     list(APPEND COMPUTE_SHADER_SOURCES
@@ -418,18 +481,48 @@ set(COMPUTE_SHADER_SOURCES
 # endif ()
 
 set(COMPILED_SHADERS "")
+set(COMPILED_SHADERS_SOURCE_PATHS "")
 foreach (SHADER_SRC ${COMPUTE_SHADER_SOURCES})
+    # Split shader parameters
+    string(REPLACE "|" ";" _sublist "${SHADER_SRC}")
+    set(_shader_src_path "")
+    set(_variant "")
+    set(_macros "")
+    list(LENGTH  _sublist _list_length)
+    list(GET _sublist 0 _shader_src_path)
+    if (${_list_length} GREATER_EQUAL 2)
+        list(GET _sublist 1 _variant)
+    endif ()
+    if (${_list_length} GREATER_EQUAL 3)
+        list(SUBLIST _sublist 2 -1 _macros)
+    endif ()
+
     compile_shader(
         OUT_PATHS SHADER_BINARY_FILES
-        SOURCE "${SHADER_SRC}"
+        SOURCE "${_shader_src_path}"
         WHENCE "${SHADER_INPUT_DIR}"
         DESTINATION "${SHADER_OUTPUT_DIR}"
         ENTRYPOINT "CSMain"
         PROFILE "cs_6_0"
+        VARIANT ${_variant}
+        MACROS ${_macros}
         INCLUDE_PATHS "${SHADER_INPUT_DIR}/include"
     )
     list(APPEND COMPILED_SHADERS ${SHADER_BINARY_FILES})
+    list(APPEND COMPILED_SHADERS_SOURCE_PATHS ${_shader_src_path})
 endforeach ()
+
+# Configure properties for shader source files in Visual Studio solutions
+if (WIN32)
+    set_source_files_properties(
+        ${COMPILED_SHADERS_SOURCE_PATHS}
+        PROPERTIES
+            VS_SHADER_TYPE "Compute"
+            VS_SHADER_MODEL "6.0"
+            VS_SHADER_ENTRYPOINT "CSMain"
+    )
+endif ()
+
 
 ## Create the embedded shaders target
 MESSAGE(STATUS "Generating core shader resource library: ${COMPILED_SHADERS}")
@@ -465,13 +558,28 @@ if (WIN32)
 
         WIL::WIL
     )
+elseif (APPLE)
+    find_package(Iconv REQUIRED)
+    target_link_libraries(ymir-core PUBLIC
+        Iconv::Iconv
+    )
+elseif (UNIX) # Linux and FreeBSD
+    find_package(Iconv REQUIRED)
+    target_link_libraries(ymir-core PUBLIC
+        Iconv::Iconv
+    )
+    if (CMAKE_SYSTEM_NAME MATCHES FreeBSD)
+        # Prevent third-party package libiconv from interfering with iconv from libc.
+        target_compile_definitions(ymir-core PUBLIC "LIBICONV_PLUG")
+    endif ()
 endif ()
 
 if (Vulkan_FOUND)
     message(STATUS "Adding Vulkan to ymir-core")
     target_link_libraries(ymir-core PRIVATE
-        Vulkan::Vulkan
+        Vulkan::Headers
         Vulkan::SPIRV-Tools
+        volk::volk
     )
 endif ()
 
@@ -531,15 +639,6 @@ target_precompile_headers(ymir-core
 )
 
 ## Define version macros
-if (DEFINED Ymir_VERSION_PRERELEASE AND NOT Ymir_VERSION_PRERELEASE STREQUAL "")
-    set(Ymir_VERSION "${Ymir_VERSION}-${Ymir_VERSION_PRERELEASE}")
-endif ()
-if (Ymir_DEV_BUILD)
-    set(Ymir_VERSION "${Ymir_VERSION}-dev")
-endif ()
-if (DEFINED Ymir_VERSION_BUILD AND NOT Ymir_VERSION_BUILD STREQUAL "")
-    set(Ymir_VERSION "${Ymir_VERSION}+${Ymir_VERSION_BUILD}")
-endif ()
 message(STATUS "Ymir version string: ${Ymir_VERSION}")
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION="${Ymir_VERSION}")
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_MAJOR=${Ymir_VERSION_MAJOR})
@@ -547,6 +646,10 @@ target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_MINOR=${Ymir_VERSION_MI
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PATCH=${Ymir_VERSION_PATCH})
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PRERELEASE="${Ymir_VERSION_PRERELEASE}")
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_BUILD="${Ymir_VERSION_BUILD}")
+target_compile_definitions(ymir-core PUBLIC Ymir_DEV_BUILD=$<BOOL:${Ymir_DEV_BUILD}>)
+target_compile_definitions(ymir-core PUBLIC Ymir_NIGHTLY_BUILD=$<BOOL:${Ymir_NIGHTLY_BUILD}>)
+target_compile_definitions(ymir-core PUBLIC Ymir_STABLE_BUILD=$<BOOL:${Ymir_STABLE_BUILD}>)
+target_compile_definitions(ymir-core PUBLIC Ymir_LOCAL_BUILD=$<BOOL:${Ymir_LOCAL_BUILD}>)
 if (DEFINED Ymir_BUILD_TIMESTAMP AND NOT Ymir_BUILD_TIMESTAMP STREQUAL "")
     target_compile_definitions(ymir-core PUBLIC Ymir_BUILD_TIMESTAMP="${Ymir_BUILD_TIMESTAMP}")
 endif ()
@@ -554,7 +657,6 @@ endif ()
 ## Define additional macros
 target_compile_definitions(ymir-core PUBLIC "Ymir_ENABLE_DEVLOG=$<BOOL:${Ymir_ENABLE_DEVLOG}>")
 target_compile_definitions(ymir-core PUBLIC "Ymir_DEV_ASSERTIONS=$<BOOL:${Ymir_ENABLE_DEV_ASSERTIONS}>")
-target_compile_definitions(ymir-core PUBLIC "Ymir_DEV_BUILD=$<BOOL:${Ymir_DEV_BUILD}>")
 target_compile_definitions(ymir-core PUBLIC "Ymir_EXTRA_INLINING=$<BOOL:${Ymir_EXTRA_INLINING}>")
 target_compile_definitions(ymir-core PUBLIC "YMIR_PLATFORM_HAS_DIRECT3D=$<BOOL:${WIN32}>")
 target_compile_definitions(ymir-core PUBLIC "YMIR_PLATFORM_HAS_VULKAN=$<BOOL:${Vulkan_FOUND}>")

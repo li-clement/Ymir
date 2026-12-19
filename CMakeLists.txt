@@ -1,19 +1,28 @@
+# CMake project structure adapted from Alex Reinking's SharedStaticStarter
+# GitHub: https://github.com/alexreinking/SharedStaticStarter
+# Blog: https://alexreinking.com/blog/building-a-dual-shared-and-static-library-with-cmake.html
+
 cmake_minimum_required(VERSION 3.28)
-project(Ymir VERSION 0.4.0)
+project(Ymir VERSION 0.4.4)
+
+# Workaround for a CMake issue involving Objective-C code: https://gitlab.kitware.com/cmake/cmake/-/work_items/24104
+if (APPLE)
+    enable_language(OBJC OBJCXX)
+endif ()
 
 # Check for Vulkan support before including CompileShaders as it depends on knowing if Vulkan
 # is available to determine whether to make SPIR-V compilation required or optional.
-find_package(Vulkan COMPONENTS SPIRV-Tools)
+# Vulkan support is excluded from macOS as the system doesn't support it natively.
+# Metal is the preferred backend on that platform.
+if (NOT APPLE)
+    find_package(Vulkan COMPONENTS SPIRV-Tools)
+endif ()
 
 include(cmake/CMakeRC.cmake)
 include(cmake/CompileShaders.cmake)
 include(cmake/CopyRuntimeDLLs.cmake)
 include(cmake/TargetConditionalSources.cmake)
 include(CMakeDependentOption)
-
-# CMake project structured adapted from Alex Reinking's SharedStaticStarter
-# GitHub: https://github.com/alexreinking/SharedStaticStarter
-# Blog: https://alexreinking.com/blog/building-a-dual-shared-and-static-library-with-cmake.html
 
 ## Determine if this is a top-level build or included as a subproject
 string(COMPARE EQUAL "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" is_top_level)
@@ -23,8 +32,6 @@ option(Ymir_EXTRA_INLINING "Enable more aggressive inlining (slows down build!)"
 option(Ymir_ENABLE_TESTS "Enable tests for Ymir" "${is_top_level}")
 option(Ymir_ENABLE_SANDBOX "Compile the sandbox app" "${is_top_level}")
 option(Ymir_ENABLE_YMDASM "Compile the disassembly tool" "${is_top_level}")
-option(Ymir_ENABLE_YMIR_HEADLESS "Compile the headless debug worker" "${is_top_level}")
-option(Ymir_ENABLE_YMIR_DBG "Compile the command-line debug frontend" "${is_top_level}")
 option(Ymir_ENABLE_IPO "Enable IPO / LTO for Ymir" ON)
 option(Ymir_ENABLE_DEVLOG "Enable development logs" ${Ymir_DEV_BUILD})
 option(Ymir_ENABLE_DEV_ASSERTIONS "Enable development-time assertions" OFF)
@@ -32,15 +39,33 @@ option(Ymir_ENABLE_IMGUI_DEMO "Enable ImGui demo window" ON)
 option(Ymir_ENABLE_UPDATE_CHECKS "Enable update checks" ON)
 cmake_dependent_option(Ymir_LIBRARY_ONLY "Compile ymir-core only" OFF is_top_level ON)
 
-## Feature flags
-## If ON, all feature flags will be enabled by default
-## All feature flags can be selectively overridden
-option(Ymir_FEATUREFLAG_DEFAULT "Enable all feature flags by default" ${Ymir_DEV_BUILD})
+## Version and build info
+if (DEFINED Ymir_VERSION_PRERELEASE AND NOT Ymir_VERSION_PRERELEASE STREQUAL "")
+    set(Ymir_VERSION "${Ymir_VERSION}-${Ymir_VERSION_PRERELEASE}")
+endif ()
+set (Ymir_LOCAL_BUILD OFF)
+if (Ymir_DEV_BUILD)
+    set(Ymir_VERSION "${Ymir_VERSION}-dev")
+    if (DEFINED Ymir_BUILD_TIMESTAMP)
+        set(Ymir_NIGHTLY_BUILD ON)
+    else ()
+        set(Ymir_NIGHTLY_BUILD OFF)
+        set(Ymir_LOCAL_BUILD ON)
+    endif ()
+    set(Ymir_STABLE_BUILD OFF)
+else ()
+    set(Ymir_STABLE_BUILD ON)
+endif ()
+if (DEFINED Ymir_VERSION_BUILD AND NOT Ymir_VERSION_BUILD STREQUAL "")
+    set(Ymir_VERSION "${Ymir_VERSION}+${Ymir_VERSION_BUILD}")
+endif ()
 
-## Selectively enable in-development features
+## Feature flags -- selectively enable in-development features
 ## Template:
-## option(Ymir_FF_[NAME] "[description]" ${Ymir_FEATUREFLAG_DEFAULT})
-option(Ymir_FF_HOST_CD_DRIVES "Enable support for reading discs from host drives" OFF)
+## option(Ymir_FF_[NAME] "[description]" [default-state])
+##   default state is a BOOL, usually OFF or ${Ymir_LOCAL_BUILD}
+option(Ymir_FF_HOST_CD_DRIVES "Enable support for reading discs from host drives" ${Ymir_LOCAL_BUILD})
+option(Ymir_FF_ENABLE_UNIMPL_GFX_BACKENDS "Enable unimplemented graphics backends" ${Ymir_LOCAL_BUILD})
 
 if (Ymir_LIBRARY_ONLY)
     message(STATUS "Ymir: Library-only build")
@@ -57,6 +82,7 @@ message(STATUS "Ymir: Update checks ${Ymir_ENABLE_UPDATE_CHECKS}")
 message(STATUS "Ymir: Feature flags:")
 #message(STATUS "- [Name]: ${Ymir_FF_[NAME]}")
 message(STATUS "- Host CD drives: ${Ymir_FF_HOST_CD_DRIVES}")
+message(STATUS "- Unimplemented graphics backends: ${Ymir_FF_ENABLE_UNIMPL_GFX_BACKENDS}")
 
 # Create Universal Binary on MacOS
 #if (APPLE)

@@ -70,10 +70,22 @@ if (WIN32)
     add_subdirectory(wil)
 endif ()
 
+# volk - https://github.com/zeux/volk
+if (Vulkan_FOUND)
+    message(STATUS "==> volk")
+    add_subdirectory(volk)
+endif ()
+
 ####################################################################################################
 # Other dependencies
 
 if (NOT Ymir_LIBRARY_ONLY)
+    # SDL3 - https://github.com/libsdl-org/SDL
+    # - Unable to configure libdecor support for Wayland
+    # - Must be added BEFORE dear ImGui
+    message(STATUS "==> SDL3")
+    add_subdirectory(SDL3 EXCLUDE_FROM_ALL)
+
     # dear ImGui - https://github.com/ocornut/imgui
     # - Using the docking branch
     message(STATUS "==> dear ImGui")

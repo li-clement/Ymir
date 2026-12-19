@@ -2,6 +2,7 @@
 
 #include "common_widgets.hpp"
 
+#include <app/imgui_data.hpp>
 #include <app/settings.hpp>
 
 #include <app/services/gfx/gfx_adapters.hpp>
@@ -45,12 +46,12 @@ namespace settings::system {
         widgets::ExplanationTooltip("Enables emulation of the SH-2 cache.\n"
                                     "A few games require this to work properly.\n"
                                     "Reduces emulation performance by about 10%.\n\n"
-                                    "Upon enabling this option, both SH-2 CPUs' caches will be flushed.",
-                                    ctx.displayScale);
+                                    "Upon enabling this option, both SH-2 CPUs' caches will be flushed.");
         if (forced) {
+            const YmirImGuiData *imguiData = GetYmirImGuiData();
             ImGui::EndDisabled();
             ImGui::SameLine();
-            ImGui::TextColored(ctx.colors.notice, "Forced by the currently loaded game");
+            ImGui::TextColored(imguiData->colors.notice, "Forced by the currently loaded game");
         }
     }
 
@@ -69,8 +70,7 @@ namespace settings::system {
                                     "Adjusts the cycle rate of the SH-2 CPUs. Also affects SCU DSP and VDP1.\n"
                                     "\n"
                                     "Values over 100% can reduce slowdowns in CPU-intensive games.\n"
-                                    "Values below 100% can improve performance on slower host CPUs.",
-                                    ctx.displayScale);
+                                    "Values below 100% can improve performance on slower host CPUs.");
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-(resetButtonWidth + itemSpacingWidth));
         if (settings.MakeDirty(ImGui::SliderInt(
@@ -93,12 +93,14 @@ namespace settings::video {
         auto &videoSettings = settings.video;
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Graphics backend:");
-        widgets::ExplanationTooltip("Select the graphics API used to render the GUI.\n"
-                                    //"Affects availability of additional features such as GPU rendering and shaders.\n"
-                                    "\n"
-                                    "Changes are applied immediately. If the new graphics backend fails to initialize, "
-                                    "this option automatically reverts to the last working backend option.",
-                                    ctx.displayScale);
+        widgets::ExplanationTooltip(
+            "Select the graphics API used to render the GUI.\n"
+            "Affects availability of additional features such as GPU rendering and shaders.\n"
+            "\n"
+            "Changes are applied immediately. If the new graphics backend fails to initialize, this option "
+            "automatically reverts to the last working backend option.\n"
+            "\n"
+            "SDL Renderer is offered as a fallback option and will not support any advanced graphics features.");
         ImGui::SameLine();
         if (ImGui::BeginCombo("##graphics_backend", gfx::GraphicsBackendName(videoSettings.graphicsBackend),
                               ImGuiComboFlags_HeightLarge | ImGuiComboFlags_WidthFitPreview)) {
@@ -162,17 +164,31 @@ namespace settings::video {
     void UseHardwareAcceleration(SharedContext &ctx) {
         auto &settings = ctx.serviceLocator.GetRequired<Settings>();
         auto &videoSettings = settings.video;
-        const bool isSDLRenderer = videoSettings.graphicsBackend == gfx::Backend::SDLRenderer;
+        bool isSoftwareRendered = false;
+        // SDL uses the software VDP renderer backend
+        isSoftwareRendered |= videoSettings.graphicsBackend == gfx::Backend::SDLRenderer;
+#if YMIR_PLATFORM_HAS_VULKAN
+        {
+            // Vulkan uses the software VDP renderer backend
+            const bool isVulkanRenderer = videoSettings.graphicsBackend == gfx::Backend::Vulkan;
+            isSoftwareRendered |= isVulkanRenderer;
+        }
+#endif
         bool hwAccel = videoSettings.useHardwareAcceleration;
-        if (isSDLRenderer) {
+        if (isSoftwareRendered) {
             ImGui::BeginDisabled();
         }
         if (settings.MakeDirty(ImGui::Checkbox("Use hardware-accelerated VDP1/VDP2 rendering", &hwAccel))) {
             videoSettings.useHardwareAcceleration = hwAccel;
             ctx.EnqueueEvent(events::emu::SwitchVDPRenderer());
         }
-        if (isSDLRenderer) {
-            widgets::ExplanationTooltip("Not supported with SDL Renderer", ctx.displayScale);
+        widgets::ExplanationTooltip("Enables use of GPU compute shaders to accelerate VDP1 and VDP2 rendering.\n"
+                                    "Greatly improves performance and enables additional enhancements.\n"
+                                    "\n"
+                                    "NOTE: Support for hardware acceleration is currently EXPERIMENTAL. You may "
+                                    "encounter bugs, stability and performance issues.");
+        if (isSoftwareRendered) {
+            widgets::WarningTooltip("Not supported with current graphics backend");
             ImGui::EndDisabled();
         }
     }
@@ -209,8 +225,7 @@ namespace settings::video {
             }
             widgets::ExplanationTooltip("Runs the software VDP1 renderer in a dedicated thread.\n"
                                         "Slightly improves performance.\n"
-                                        "When disabled, VDP1 rendering is done on the emulator thread.",
-                                        ctx.displayScale);
+                                        "When disabled, VDP1 rendering is done on the emulator thread.");
 
             bool threadedVDP2 = settings.video.swRenderer.threadedVDP2;
             if (settings.MakeDirty(ImGui::Checkbox("Threaded VDP2 renderer", &threadedVDP2))) {
@@ -221,8 +236,7 @@ namespace settings::video {
                 "Greatly improves performance and seems to cause no issues to games.\n"
                 "When disabled, VDP2 rendering is done on the emulator thread.\n"
                 "\n"
-                "It is HIGHLY recommended to leave this option enabled as there are no known drawbacks.",
-                ctx.displayScale);
+                "It is HIGHLY recommended to leave this option enabled as there are no known drawbacks.");
 
             ImGui::Indent();
             {
@@ -241,8 +255,7 @@ namespace settings::video {
                     "Significantly improves performance of the enhancement on CPUs with enough spare cores.\n"
                     "Requires a quad-core CPU or better for best results.\n"
                     "\n"
-                    "It is HIGHLY recommended to leave this option enabled if your CPU meets the requirements.",
-                    ctx.displayScale);
+                    "It is HIGHLY recommended to leave this option enabled if your CPU meets the requirements.");
 
                 if (!threadedVDP2) {
                     ImGui::EndDisabled();
@@ -252,56 +265,6 @@ namespace settings::video {
         }
 
     } // namespace swrenderer
-
-    namespace hwrenderer {
-
-        void VDP1VRAMSyncInterval(SharedContext &ctx) {
-            auto &settings = ctx.serviceLocator.GetRequired<Settings>();
-            using SyncInterval = core::config::hw_vdp::VDP1VRAMSyncInterval;
-            SyncInterval interval = settings.video.hwRenderer.vdp1SyncInterval.Get();
-
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("VDP1 VRAM sync interval:");
-            widgets::ExplanationTooltip(
-                "Selects how often to synchronize VDP1 VRAM writes:\n"
-                "- Command: synchronizes writes before processing each command (slowest, most accurate)\n"
-                "- Draw: synchronizes writes before the start of a VDP1 drawing sequence\n"
-                "- Swap: synchronizes writes before each framebuffer swap (fastest, least accurate)",
-                ctx.displayScale);
-            auto option = [&](const char *name, SyncInterval value) {
-                ImGui::SameLine();
-                if (settings.MakeDirty(ImGui::RadioButton(name, interval == value))) {
-                    settings.video.hwRenderer.vdp1SyncInterval = value;
-                }
-            };
-            option("Command", SyncInterval::Command);
-            option("Draw", SyncInterval::Draw);
-            option("Swap", SyncInterval::Swap);
-        }
-
-        void VDP2VRAMSyncInterval(SharedContext &ctx) {
-            auto &settings = ctx.serviceLocator.GetRequired<Settings>();
-            using SyncInterval = core::config::hw_vdp::VDP2VRAMSyncInterval;
-            SyncInterval interval = settings.video.hwRenderer.vdp2SyncInterval.Get();
-
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("VDP2 VRAM sync interval:");
-            widgets::ExplanationTooltip(
-                "Selects how often to synchronize VDP2 VRAM writes:\n"
-                "- Scanline: synchronizes writes before drawing a scanline (slowest, most accurate)\n"
-                "- Frame: synchronizes writes before starting a frame (fastest, least accurate)",
-                ctx.displayScale);
-            auto option = [&](const char *name, SyncInterval value) {
-                ImGui::SameLine();
-                if (settings.MakeDirty(ImGui::RadioButton(name, interval == value))) {
-                    settings.video.hwRenderer.vdp2SyncInterval = value;
-                }
-            };
-            option("Scanline", SyncInterval::Scanline);
-            option("Frame", SyncInterval::Frame);
-        }
-
-    } // namespace hwrenderer
 
     namespace enhancements {
 
@@ -324,8 +287,7 @@ namespace settings::video {
                 "far:\n"
                 "- True Pinball displays the bottom half of the board interleaved with the top half at the top of the "
                 "screen\n"
-                "- Shienryuu and Pro-Pinball: The Web's graphics jitter",
-                ctx.displayScale);
+                "- Shienryuu and Pro-Pinball: The Web's graphics jitter");
         }
 
         void TransparentMeshes(SharedContext &ctx) {
@@ -336,11 +298,11 @@ namespace settings::video {
                 videoSettings.enhancements.transparentMeshes = transparentMeshes;
             }
             widgets::ExplanationTooltip(
-                "When enabled, meshes (checkerboard patterns) will be rendered as transparent polygons instead.",
-                ctx.displayScale);
+                "When enabled, meshes (checkerboard patterns) will be rendered as transparent polygons instead.");
         }
 
         void InternalResolutionScale(SharedContext &ctx) {
+            const YmirImGuiData *imguiData = GetYmirImGuiData();
             auto &settings = ctx.serviceLocator.GetRequired<Settings>();
             auto &videoSettings = settings.video;
             int scale = (int)videoSettings.enhancements.internalResolutionScale.Get();
@@ -353,13 +315,12 @@ namespace settings::video {
                 "2x/3x/4x = internal framebuffer is 2/3/4 times larger on each axis; final window scaling still applies.\n"
                 "\n"
                 "Note: changes take effect on the next VDP2 resolution change (e.g. when the game switches display "
-                "modes).",
-                ctx.displayScale);
+                "modes).");
             ImGui::SameLine();
             // Use a fixed width so the slider is always visible regardless of
             // window width and font scale. Without this, long localized labels
             // or narrower windows can cause the slider to wrap out of view.
-            ImGui::SetNextItemWidth(160.0f * ctx.displayScale);
+            ImGui::SetNextItemWidth(160.0f * imguiData->displayScale);
             ImGui::PushID("##internal_resolution_scale");
             int newScale = scale;
             if (settings.MakeDirty(ImGui::SliderInt("##irs", &newScale, 1, 4, "%dx", ImGuiSliderFlags_AlwaysClamp))) {
@@ -392,8 +353,7 @@ namespace settings::audio {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Interpolation:");
         widgets::ExplanationTooltip("- Nearest neighbor: Cheapest option with grittier sounds.\n"
-                                    "- Linear: Hardware accurate option with softer sounds. (default)",
-                                    ctx.displayScale);
+                                    "- Linear: Hardware accurate option with softer sounds. (default)");
         interpOption("Nearest neighbor", InterpMode::NearestNeighbor);
         interpOption("Linear", InterpMode::Linear);
     }
@@ -405,12 +365,13 @@ namespace settings::audio {
     }
 
     void StepGranularity(SharedContext &ctx) {
+        const YmirImGuiData *imguiData = GetYmirImGuiData();
         auto &settings = ctx.serviceLocator.GetRequired<Settings>();
         auto &audioSettings = settings.audio;
         int stepGranularity = audioSettings.stepGranularity;
 
         if (ImGui::BeginTable("scsp_step_granularity", 2, ImGuiTableFlags_SizingStretchProp)) {
-            ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 200.0f * ctx.displayScale);
+            ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 200.0f * imguiData->displayScale);
             ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 
             ImGui::TableNextRow();
@@ -424,11 +385,9 @@ namespace settings::audio {
                     "often as sample-level processing), significantly lowering performance in exchange for a higher "
                     "level of accuracy that doesn't benefit the vast majority of commercial games.\n"
                     "\n"
-                    "Very few games require this setting to be tweaked. It is recommended to leave it at 0 in most "
-                    "cases.\n"
-                    "\n"
-                    "This option might be of interest to homebrew developers who need extra accuracy in some way.",
-                    ctx.displayScale);
+                    "No games are known to require this setting to be tweaked. It is recommended to leave it at 0 "
+                    "unless you are a homebrew developer looking to exploit the extra accuracy provided by this "
+                    "option.");
             }
             if (ImGui::TableNextColumn()) {
                 ImGui::SetNextItemWidth(-1.0f);
@@ -447,8 +406,7 @@ namespace settings::audio {
                     "The different colored regions indicate which portions of the sample are emulated on each step "
                     "with the current granularity setting. Higher granularity results in tighter synchronization "
                     "between the SCSP and other components (more accuracy) but lower performance due to additional "
-                    "context switching.",
-                    ctx.displayScale);
+                    "context switching.");
             }
             if (ImGui::TableNextColumn()) {
                 static constexpr ImU32 kGraphBackgroundColor = 0xAA253840;
@@ -465,7 +423,7 @@ namespace settings::audio {
                 const float graphHeight = ImGui::GetFrameHeight();
                 const float sliceWidth = graphWidth / (1 << stepGranularity);
                 const float slotWidth = graphWidth / 32.0f;
-                const float sepThickness = 1.5f * ctx.displayScale;
+                const float sepThickness = 1.5f * imguiData->displayScale;
 
                 auto *drawList = ImGui::GetWindowDrawList();
 
@@ -498,8 +456,10 @@ namespace settings::audio {
         }
         widgets::ExplanationTooltip("Runs the SCSP and MC68EC000 in a dedicated thread.\n"
                                     "Improves performance at the cost of accuracy.\n"
-                                    "A few select games may break when this option is enabled.",
-                                    ctx.displayScale);
+                                    "A few select games may break when this option is enabled.\n"
+                                    "\n"
+                                    "NOTE: Due to threading overhead, this option may result in lower performance with "
+                                    "higher emulation step granularities depending on the game.");
     }
 
 } // namespace settings::audio
@@ -519,8 +479,7 @@ namespace settings::cdblock {
                                     "The default value is 2x, matching the real Saturn's CD drive speed.\n"
                                     "Higher speeds decrease load times but may reduce compatibility.\n"
                                     "\n"
-                                    "This option is unavailable when using low level CD block emulation.",
-                                    ctx.displayScale);
+                                    "This option is unavailable when using low level CD block emulation.");
 
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-1.0f);
@@ -556,11 +515,12 @@ namespace settings::cdblock {
                                     "Low level emulation is much more accurate, but also more demanding and requires a "
                                     "valid CD block ROM image.\n"
                                     "\n"
-                                    "Changing this option causes a hard reset.",
-                                    ctx.displayScale);
+                                    "Changing this option causes a hard reset.");
         if (!hasROMs) {
+            const YmirImGuiData *imguiData = GetYmirImGuiData();
             ImGui::EndDisabled();
-            ImGui::TextColored(ctx.colors.warn, "No CD Block ROMs found. Low level emulation cannot be enabled.");
+            ImGui::TextColored(imguiData->colors.warn,
+                               "No CD Block ROMs found. Low level emulation cannot be enabled.");
         }
     }
 
@@ -573,12 +533,11 @@ namespace settings::cdblock {
             cdblockSettings.movieCardEnabled = enabled;
         }
         widgets::ExplanationTooltip(
-            "Enables emulation of the optional MPEG video card expansion.\\n"
-            "When enabled, decoded MPEG video is overlaid onto the VDP framebuffer\\n"
-            "and MPEG audio is mixed into the audio output.\\n"
-            "\\n"
-            "This is an experimental feature.",
-            ctx.displayScale);
+            "Enables emulation of the optional MPEG video card expansion.\n"
+            "When enabled, decoded MPEG video is overlaid onto the VDP framebuffer\n"
+            "and MPEG audio is mixed into the audio output.\n"
+            "\n"
+            "This is an experimental feature.");
     }
 
 } // namespace settings::cdblock
