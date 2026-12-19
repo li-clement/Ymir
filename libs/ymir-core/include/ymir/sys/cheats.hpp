@@ -29,18 +29,26 @@ contention is one short critical section per frame.
 
 namespace ymir::sys {
 
-/// @brief Width of a single patch write.
+/// @brief Width of a single patch write or comparison.
 enum class CheatWidth : uint8 {
     Byte = 1, ///< 8-bit
     Word = 2, ///< 16-bit
     Long = 4, ///< 32-bit
 };
 
-/// @brief A single (address, value, width) patch.
+/// @brief Operation performed by a single cheat code entry.
+enum class CheatOp : uint8 {
+    Write = 0,        ///< Unconditional write to memory
+    CondEqual = 1,    ///< Execute next code only if [address] == value (Action Replay D-code)
+    CondNotEqual = 2, ///< Execute next code only if [address] != value (Action Replay E-code)
+};
+
+/// @brief A single (address, value, width, op) patch.
 struct CheatCode {
     uint32 address = 0;
     uint32 value = 0;
     CheatWidth width = CheatWidth::Word;
+    CheatOp op = CheatOp::Write;
 };
 
 /// @brief Per-frame memory patcher. Thread-safe.

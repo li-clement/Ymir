@@ -1,0 +1,1709 @@
+# Ymir Sega Saturn Cheats Database
+# Source: libretro-database (https://github.com/libretro/libretro-database), CC BY-SA 4.0
+# Format: [GAME] / title=... / serials=... / cheat=<name>|<ADDR+VAL+...>
+
+[GAME]
+title=Akumajou Dracula X - Gekka no Yasoukyoku (Japan) (2M)
+serials=T-9527G
+cheat=Infinite Health|1605C942+270F
+cheat=Max Health|1605C946+270F
+cheat=Infinite Magic|1605C952+270F
+cheat=Max Magic|1605C956+270F
+cheat=Infinite Hearts|1605C94A+03E7
+cheat=Max Hearts|1605C94E+03E7
+cheat=Max Money|1605C992+967F+1605C994+0098
+cheat=Max Luck|1605C966+270F
+cheat=Infinite Money|1605C992+FFFF
+cheat=Max Status|1605C942+270F+1605C946+270F+1605C94A+270F+1605C94E+270F+1605C952+270F+1605C956+270F+1605C95A+03E7+1605C95E+03E7+1605C962+03E7+1605C966+03E7+3605C98B+0063+1605C98C+000F+1605C98E+423F+1605C9CA+03E7
+cheat=Magic Machine|1605C6F0+0101+1605C6F2+0101+1605C6F4+0101+1605C6F6+0101+1605C6F8+0101+1605C6FA+0101+1605C6FC+0101+1605C6FE+0101+1605C700+0101+1605C702+0101+1605C704+0101+1605C706+0101+1605C708+0101+1605C70A+0101+1605C70C+0101+3605C70E+0001
+cheat=Special Attack|1605C712+8081+1605C714+8283+1605C716+8485+1605C718+8687
+cheat=All Items (Set 1)|1605C71A+6363+1605C71C+6363+1605C71E+6363+1605C720+6363+1605C722+6363+1605C724+6363+1605C726+6363+1605C728+6363+1605C72A+6363+1605C72C+6363+1605C72E+6363+1605C730+6363
+cheat=All Items (Set 2)|1605C732+6363+1605C734+6363+1605C736+6363+1605C738+6363+1605C73A+6363+1605C73C+6363+1605C73E+6363+1605C740+6363+1605C742+6363+1605C744+6363+1605C746+6363+1605C748+6363+1605C74A+6363
+cheat=All Items (Set 3)|1605C74C+6363+1605C74E+6363+1605C750+6363+1605C752+6363+1605C754+6363+1605C756+6363+1605C758+6363+1605C75A+6363+1605C75C+6363+1605C75E+6363+1605C760+6363+1605C762+6363+1605C764+6363
+cheat=All Items (Set 4)|1605C766+6363+1605C768+6363+1605C76A+6363+1605C76C+6363+1605C76E+6363+1605C770+6363+1605C772+6363+1605C774+6363+1605C776+6363+1605C778+6363+1605C77A+6363+1605C77C+6363+1605C77E+6363
+cheat=All Items (Set 5)|1605C780+6363+1605C782+6363+1605C784+6363+1605C786+6363+1605C788+6363+1605C78A+6363+1605C78C+6363+1605C78E+6363+1605C790+6363+1605C792+6363+1605C794+6363+1605C796+6363+1605C798+6363
+cheat=All Items (Set 6)|1605C79A+6363+1605C79C+6363+1605C79E+6363+1605C7A0+6363+1605C7A2+6363+1605C7A4+6363+1605C7A6+6363+1605C7A8+6363+1605C7AA+6363+1605C7AC+6363+1605C7AE+6363+1605C7B0+6363+1605C7B2+6363
+cheat=All Items (Set 7)|1605C7B4+6363+1605C7B6+6363+1605C7B8+6363+1605C7BA+6363+1605C7BC+6363+1605C7BE+6363+1605C7C0+6363+1605C7C2+6363+1605C7C4+6363+1605C7C6+6363+1605C7C8+6363+1605C7CA+6363+1605C7CC+6363
+cheat=All Items (Set 8)|1605C7CE+6363+1605C7D0+6363+1605C7D2+6363+1605C7D4+6363+1605C7D6+6363+1605C7D8+6363+1605C7DA+6363+1605C7DC+6363+1605C7DE+6363+1605C7E0+6363+1605C7E2+6363+1605C7E4+6363+1605C7E6+6363
+cheat=All Items (Set 9)|1605C7E8+6363+1605C7EA+6363+1605C7EC+6363+1605C7EE+6363+1605C7F0+6363+1605C7F2+6363+1605C7F4+6363+1605C7F6+6363+1605C7F8+6363+1605C7FA+6363+1605C7FC+6363+1605C7FE+6363+1605C800+6363
+cheat=All Items (Set 10)|1605C802+6363+1605C804+6363+1605C806+6363+1605C808+6363+1605C80A+6363+1605C80C+6363+1605C80E+6363+1605C810+6363+1605C812+6363+1605C814+6363+1605C816+6363+1605C818+6363+1605C81A+6363
+cheat=All Items (Set 11)|1605C81C+6363+1605C81E+6363+1605C820+6363+1605C822+6363+1605C824+6363
+
+[GAME]
+title=Alien Trilogy (USA)
+serials=T-8113H
+cheat=Infinite Health|1606CE28+0064
+cheat=Acid Vest|1606CE2A+0064
+cheat=Auto-Mapper|1606CE26+0084
+cheat=Flamer|1605AB0A+001E
+cheat=Flamer Fuel|1606CE3A+001E
+cheat=Infinite Bullets|1606CE2E+000F
+cheat=Infinite Charges|1606CE40+0002
+cheat=Infinite Grenades|1606CE38+0005
+cheat=Pulse Rifle|1605AB02+0001
+cheat=Pulse Rifle Ammo|1606CE34+0040
+cheat=Shotgun|1605AAFE+003C
+cheat=Shotgun Ammo|1606CE32+0028
+cheat=Smart Gun|1605AB06+0064
+cheat=Smart Gun Ammo|1606CE3C+0064
+
+[GAME]
+title=All-Star Baseball '97 Featuring Frank Thomas (USA)
+serials=T-8150H
+cheat=Home Team Scores 25|160AE172+1900
+cheat=Away Team Scores 25|160AE172+0019
+
+[GAME]
+title=Alone in the Dark - One-Eyed Jack's Revenge (USA)
+serials=T-29401H
+cheat=Infinite Revolver Shots|102B800A+0009
+cheat=Infinite Thompson Ammo|102B7FF8+0009
+
+[GAME]
+title=Andretti Racing (USA)
+serials=T-5020H
+cheat=Qualify In First|160B3786+0064
+cheat=Infinite Fuel P1|160B37A6+2CDA
+cheat=Indestructable Tires P1|160B38F6+FFFF
+cheat=Indestructable Tires P1|160B3906+FFFF
+cheat=Indestructable Tires P1|160B3916+FFFF
+cheat=Indestructable Tires P1|160B3926+FFFF
+cheat=Infinite Fuel P2|160B3C06+3D40
+cheat=Indestructable Tires P2|160B3056+FFFF
+cheat=Indestructable Tires P2|160B3D66+FFFF
+cheat=Indestructable Tires P2|160B3D76+FFFF
+cheat=Indestructable Tires P2|160B3D86+FFFF
+cheat=Lap Time = 0:00:000 P1|160B3786+0000
+cheat=Time Elapsed = 00:00:00 P1|160B39A4+0000
+cheat=Lap Time = 0:00:000 P2|160B3BE6+0000
+cheat=Time Elapsed = 00:00:00 P2|160B3BEE+0000
+
+[GAME]
+title=Area 51 (USA)
+serials=T-9705H
+cheat=Infinite Health P1|10205502+0004
+cheat=Infinite Bullets P1|102054D6+0008
+cheat=Infinite Grenade P1|102054DA+0009
+cheat=Infinite Lives P1|10205502+0009
+cheat=Infinite Credits P1|10250BEC+0009
+cheat=Infinite Ammo P2|1020557E+0009
+cheat=Infinite Grenade P2|10205582+0009
+cheat=Infinite Lives P2|102055AA+0009
+cheat=Infinite Credits P2|10250BEE+0009
+
+[GAME]
+title=Astal (USA)
+serials=81019,MK-81019
+cheat=Unlimited Energy|360DBD38+0005
+cheat=Infinite Energy P2|360DBD39+0005
+cheat=Infinite Power|360DBB76+00FF
+cheat=Infinite Lives|360DBD3A+0063
+
+[GAME]
+title=Bases Loaded '96 - Double Header (USA)
+serials=T-5703H
+cheat=Opponent Scores 0|1600DEBC+0000
+
+[GAME]
+title=Battle Arena Toshinden Remix (USA)
+serials=81029,MK-81029
+cheat=Infinite Health P1|16065578+0380+160723A2+0200
+cheat=Infinite Health P2|160669B0+0380+1607476E+0200
+cheat=Extra Characters|16057EE6+0010
+cheat=Invincibility P1|1606557A+0000
+cheat=Invincibility With Desperation Moves P2|1606557A+00F0+1606557A+0000
+cheat=Mega Gravity P2|160669B0+0380
+cheat=0 Gravity P2|16066978+0000
+cheat=P2 is Compressed|1606698E+0000
+
+[GAME]
+title=Battle Arena Toshinden URA - Ultimate Revenge Attack (USA)
+serials=81054,MK-81054
+cheat=Infinite Time|16074FA4+4650
+cheat=Infinite Energy P1|160723A2+0200
+cheat=25% Energy P1|D60723A2+0200+160723A2+0080
+cheat=50% Energy P1|D60723A2+0200+160723A2+0100
+cheat=75% Energy P1|D60723A2+0200+160722A2+0180
+cheat=No Energy P1|160723A2+0000
+cheat=1-Hit Death P1|D60723A2+0200+160723A3+0001
+cheat=Infinite Energy P2|1607476E+0200
+cheat=25% Energy P2|D607476E+0200+1607476E+0080
+cheat=50% Energy P2|D607476E+0200+1607476E+0100
+cheat=75% Energy P2|D607476E+0200+1607476E+0180
+cheat=No Energy P2|1607476E+0000
+cheat=1-Hit Death P2|D607476E+0200+1607476E+0001
+cheat=Full Over Drive Meter P1|160723A6+0168
+cheat=Empty Over Drive Meter P1|160723A6+0000
+cheat=Full Over Drive Meter P2|16074772+0168
+cheat=Empty Over Drive Meter P2|16074772+0000
+cheat=P1 Never Wins|16072300+0000
+cheat=P1 Needs 1 Win to Win|D6072300+0000+16072300+0001
+cheat=P2 Never Wins|160746CC+0000
+cheat=P2 Needs 1 Win to Win|D60746CC+0000+160746CC+0001
+cheat=Timer Is Set To 60|160575E8+0000
+cheat=Timer Is Set To 90|160575E8+0001
+cheat=Timer Is Set To 00|160575E8+0002
+cheat=Set Point Is Set To 1|160575EA+0000
+cheat=Set Point Is Set To 2|160575EA+0001
+cheat=Set Point Is Set To 3|160575EA+0002
+cheat=P1 Guard Type Is Normal|160575EE+0000
+cheat=P1 Guard Type Is Auto|160575EE+0001
+cheat=P1 Guard Type Is No Guard|160575EE+0002
+cheat=P2 Guard Type Is Normal|16057602+0000
+cheat=P2 Guard Type Is Auto|16057602+0001
+cheat=P2 Guard Type Is No Guard|16057602+0002
+cheat=Extra Characters|16057EE6+0010
+
+[GAME]
+title=Battle Monsters (Europe)
+serials=T-8137H-50
+cheat=Infinite Health P1|160377F0+0064
+
+[GAME]
+title=Black Dawn (USA)
+serials=T-7027H
+cheat=Infinite Missiles|102B9630+0064
+cheat=Infinite Napalm|102B9634+0064
+cheat=Infinite Rockets|102B9632+0064
+cheat=Infinite TAC|102B9636+0064
+
+[GAME]
+title=Bottom of the 9th (USA)
+serials=T-9505H
+cheat=Away Team Wins|1605BD78+2500+1605BD8C+2500
+cheat=Home Team Wins|1605BD78+0025+1605BD8C+0025
+
+[GAME]
+title=Bubble Bobble also featuring Rainbow Islands (USA)
+serials=T-8131H
+cheat=Infinite Lives (Bubble Bobble)|1604FDE0+0002
+cheat=Infinite Lives (Rainbow Islands)|160442AA+0003
+
+[GAME]
+title=Bug Too! (USA)
+serials=81040,MK-81040
+cheat=Infinite Sugar Crystals, Doggie Bones, Disco Balls|1605C5E2+0063
+cheat=Infinite Energy|16055366+0006
+cheat=Invincible (Flashes)|160553F6+0041+160553FC+004B
+cheat=Infinite Lives|1605C5D2+0003
+cheat=Infinite Continues|1605C5D6+0003
+
+[GAME]
+title=Bug! (Europe)
+serials=MK81004-50
+cheat=Each Gem Worth 20 Gems|16025142+A004+16025150+7B14
+cheat=If You Fall Into The Void You Don't Die|1601855A+A013
+cheat=Jump Higher|160271D0+1080
+cheat=Jump Much Higher|160271D0+2080
+cheat=Level Skip, Moonjump And Move Anywhere (ASM)|160183F8+0009+16027A88+A004
+cheat=Level Skip, Moonjump And Move Anywhere (RAM)|16053F4A+0003
+cheat=STUNT Mode Always Active|1601860A+0009
+cheat=Untouchable (ASM)|16025228+A01C
+cheat=Untouchable (RAM)|36054A3A+005A
+cheat=When You Die, You Don't Lose Lives|16025584+0009
+cheat=You Can Always Spit|1602741A+0009+1602743A+0009
+cheat=You Don't Get Crushed By The Platforms|1602530E+A004
+cheat=ZAP Power Always Active|160273E6+0009+160272DE+0009
+
+[GAME]
+title=Bug! (USA)
+serials=81004,MK-81004
+cheat=Each Gem Worth 20 Gems|16025142+A004+16025150+7B14
+cheat=If You Fall Into The Void You Don't Die|1601855A+A013
+cheat=Jump Higher|160271D0+1080
+cheat=Jump Much Higher|160271D0+2080
+cheat=Level Skip, Moonjump And Move Anywhere (ASM)|160183F8+0009+16027A88+A004
+cheat=Level Skip, Moonjump And Move Anywhere (RAM)|16053F4A+0003
+cheat=STUNT Mode Always Active|1601860A+0009
+cheat=Untouchable (ASM)|16025228+A01C
+cheat=Untouchable (RAM)|36054A3A+005A
+cheat=When You Die, You Don't Lose Lives|16025584+0009
+cheat=You Can Always Spit|1602741A+0009+1602743A+0009
+cheat=You Don't Get Crushed By The Platforms|1602530E+A004
+cheat=ZAP Power Always Active|160273E6+0009+160272DE+0009
+
+[GAME]
+title=Burning Rangers (USA)
+serials=81803,MK-81803
+cheat=Infinite Crystals|160FFE68+0063+160FFEB8+0006
+cheat=No Time Limit|160FFC12+0000
+cheat=Infinite Energy|160D8DF8+0000+160D8E2C+0000+160FFEB8+0000
+
+[GAME]
+title=Bust-A-Move 3 (USA)
+serials=T-31103H
+cheat=P1 Never Gets Bubbles|160D0180+0000
+cheat=P1 Always Gets Bubbles|160D0180+0006
+cheat=P2 Never Gets Bubbles|160D0280+0000
+cheat=P2 Always Gets Bubbles|160D0280+0006
+cheat=P1 Infinite Time To Shoot Bubble|160D0116+0000
+cheat=P2 Infinite Time To Shoot Bubble|160D0216+0000
+cheat=P1 Screen Never Fills Over Time|160D0154+0000
+cheat=P2 Screen Never Fills Over Time|160D0254+0000
+
+[GAME]
+title=Casper (USA)
+serials=T-12512H
+cheat=Infinite Health|160D808E+FFFF
+cheat=Infinite Fools Gold|1604D016+FFFF
+cheat=Infinite Brass Keys|1604D016+FFFF
+cheat=Infinite Iron Keys|1604D00E+FFFF
+
+[GAME]
+title=Center Ring Boxing (USA)
+serials=T-6005H
+cheat=Unlimited Time|1605C320+00A9
+cheat=P2 Becomes a|1605BC92+0000
+
+[GAME]
+title=Christmas Nights into Dreams... (Europe)
+serials=MK81067-50
+cheat=Infinite Time|160FFB12+5FFF
+cheat=Infinite Blue Orbs|360FFD58+0063
+cheat=Infinite Present Guesses|160CF4D2+0038
+
+[GAME]
+title=Clockwork Knight - Pepperouchau's Adventure (USA) (7S)
+serials=81007,MK-81007
+cheat=Infinite Health (Must Use With Infinite Time)|36043CB4+0005
+cheat=Infinite Lives|16043CBC+0004
+cheat=Infinite Time|360587A2+00FE
+
+[GAME]
+title=Clockwork Knight 2 - Pepperouchau's Adventure (USA, Brazil)
+serials=191x81,81036,MK-81036
+cheat=Infinite Time|160590E0+0000
+cheat=Infinite Lives|160413D8+0002
+cheat=Infinite Energy|160414D0+0303
+cheat=Infinite Gears (Bosses Galore)|16036AA8+0505
+
+[GAME]
+title=College Slam (USA)
+serials=T-8111H
+cheat=Opponent Scores 0|16066EFE+0000
+
+[GAME]
+title=Congo - The Movie - The Lost City of Zinj (USA)
+serials=81010,MK-81010
+cheat=Infinite Health (Level 1)|1607E1E6+6400
+cheat=Infinite Lives|160813C0+6863
+cheat=Always Have Blanc ET Noir Elephant Gun|16081402+0100
+cheat=Always Have JJ 5000 Machine Gun|16081408+0100
+cheat=Always Have Bio-Missile Bazooka|1608140E+0100
+cheat=Always Have Phasic Laser|16081414+0100
+cheat=Infinite Ammo (Auto-Mag Pistol)|160813FE+0063
+cheat=Infinite Ammo (Blanc ET Noir Elephant Gun)|16081404+0063
+cheat=Infinite Ammo (JJ 5000 Machine Gun)|1608140A+0063
+cheat=Infinite Ammo (Bio-Missile Bazooka)|16081410+0063
+cheat=Infinite Ammo (Phasic Laser)|16081416+0063
+cheat=Infinite Health (Level 2)|1607C01E+6300
+
+[GAME]
+title=Contra - Legacy of War (USA)
+serials=T-9507H
+cheat=Infinite Health P1|1609DEDC+0008
+cheat=Infinite Bombs P1|1609DEDE+0008
+cheat=Infinite Health P2|1609DF08+0008
+cheat=Infinite Bombs P2|1609DF0A+0008
+cheat=P1 is Invisible|16068A8C+0065
+cheat=P1 is Immune to All Bullets|16068A8C+0066
+cheat=P2 is Invisible|160689BC+0065
+cheat=P2 is Immune to All Bullets|160689BC+0066
+cheat=Infinite Continues|160A1ECE+0009
+
+[GAME]
+title=Corpse Killer - Graveyard Edition (USA)
+serials=T-16201H,T-16201H-0,T-16201H-1
+cheat=Infinite Health|16050D0C+0063
+cheat=Infinite Bullets|16050D08+0063
+cheat=Infinite Ap Bullets|16050D10+0063
+cheat=Infinite Datura Bullets|16050D0E+0063
+
+[GAME]
+title=Creature Shock - Special Edition (USA)
+serials=T-1304H,T-1304H-0,T-1304H-1
+cheat=Infinite Smart Bombs|16045E58+0003
+cheat=Infinite Shield|16043D34+1000
+
+[GAME]
+title=Crimewave (USA)
+serials=T-8807H
+cheat=Infinite Time P1|16065C0E+0AF0
+cheat=Fuel Always at Level 5 P1|16065C3A+0005
+cheat=Fuel Always at Level 0 P1|16065C3A+0000
+cheat=Infinite Energy P1|16065C06+0032
+cheat=No Energy P1|16065C06+0000
+cheat=1-Hit Death P1|D6065C06+0032+16065C06+0001
+cheat=25% Energy P1|D6065C06+0032+16065C06+000C
+cheat=50% Energy P1|D6065C06+0032+16065C06+0019
+cheat=75% Energy P1|D6065C06+0032+16065C06+0025
+
+[GAME]
+title=Criticom (USA)
+serials=T-2302-H
+cheat=Infinite Health P1|102FFA24+0320
+cheat=Infinite Health P2|102FF6FC+0320
+cheat=No Health P2|102FF6FC+0000
+
+[GAME]
+title=Croc - Legend of the Gobbos (USA)
+serials=T-16105H
+cheat=9 Gobbos Saved|16052E46+0009
+cheat=Infinite Crystals|16052E3E+0063
+cheat=Infinite Lives|1605D112+000A
+
+[GAME]
+title=Crow, The - City of Angels (USA)
+serials=T-8124H
+cheat=Infinite Health|1606A82A+007F
+
+[GAME]
+title=Crusader - No Remorse (USA)
+serials=T-5014H
+cheat=Infinite Health|160DBE2C+0078
+cheat=Infinite Cash|160DBE34+FFFF
+cheat=Infinite Energy|160DBE2C+0078
+cheat=Have EMP Inhibitor|160DBDAC+0100
+cheat=Have Grenade Launcher|160DBE04+0100
+cheat=Have Shotgun|160DBDEC+0100
+cheat=Have RP-32|160DBDE8+0100
+cheat=Have Laser Rifle|160DBDF4+0100
+cheat=Infinite Det Pacs|160DBDBC+0900
+cheat=Infinite Grenades|160DBE20+040B
+cheat=Limpet Mines|160DBDC4+0900
+cheat=Infinite RP Ammo|160DBE24+093C
+cheat=Infinite Shotgun Ammo|160DBE28+040B
+cheat=Infinite Spider Bombs|160DBDC8+0900
+cheat=Infinite Medi Kits|160DBDCC+0A00
+cheat=Infinite ?????|160DBDC0+0A00
+cheat=Infinite Landmines|160DBDC4+0A00
+cheat=Infinite Batteries & Energy Cells|160DBDC8+0A00
+cheat=Infinite Blast Pacs|160DBDD4+0A00
+cheat=Infinite Magazines (RP 32 and ??)|360DBE24+000A
+cheat=Infinite Rounds (RP 32 and ??)|360DBE25+000A
+cheat=Infinite Magazines (SG-A1 and ?)|360DBE28+000A
+cheat=Infinite Rounds (SG-A1 and ?)|360DBE29+000A
+cheat=Infinite Magazines (GL-303)|360DBE20+000A
+cheat=Infinite Rounds (GL-303)|360DBE21+000A
+cheat=Infinite Magazines (AR-7)|360DBE1C+000A
+cheat=Infinite Rounds (AR-7)|360DBE1D+000A
+cheat=Infinite Magazines (??? & ????)|360DBE18+000A
+cheat=Infinite Rounds (??? & ????)|360DBE19+000A
+cheat=Infinite Money|160DBE34+FFFF
+cheat=Infinite Energy|160DBE2E+09C4
+cheat=Have Laser Rifle|160DBDF4+0100
+cheat=Have RP-32|160DBDE8+0100
+cheat=Have Shotgun|160DBDEC+0100
+
+[GAME]
+title=Crypt Killer (USA)
+serials=T-9509H
+cheat=Infinite Health P1|160A6E24+0003
+cheat=Infinite Credits|160A6E14+0200
+
+[GAME]
+title=Cyber Speedway (USA)
+serials=81205,MK-81205
+cheat=Infinite Rockets|1609E598+0005+160D3AD2+0005
+
+[GAME]
+title=D (USA)
+serials=T-8106H,T-8106H-0,T-8106H-1
+cheat=Infinite Mirror Hints|1601F842+0001
+cheat=Infinite Time|1601F80A+1A60
+
+[GAME]
+title=Darius Gaiden (USA)
+serials=T-8123H
+cheat=Infinite Credits P1|160D34CE+0003
+cheat=Infinite Bombs P1|160D34A6+0005
+cheat=Infinite Credits P2|160D3546+0003
+cheat=Infinite Bombs P2|160D351E+0005
+cheat=Full Weapons P2|160D3520+000E
+cheat=Full Weapons P1|160D34A8+000E
+cheat=Infinite Lives P1|160D34B4+0009
+cheat=Infinite Lives P2|160D352C+0009
+cheat=Infinite Shield P1|160D34AE+0003
+cheat=Infinite Shield P2|160D3526+0003
+cheat=Invincibility P1|160D3490+005B
+
+[GAME]
+title=Dark Legend (USA)
+serials=T-1305H
+cheat=Infinite Energy P1|1609FE2C+0080
+
+[GAME]
+title=Dark Savior (USA)
+serials=81304,MK-81304
+cheat=Infinite Points|102FB02E+FFFF
+cheat=Infinite HP Garian|160DEFB0+03E7+160DEFB2+03E7
+cheat=Infinite B-HP Garian|160DEFB6+03E7
+cheat=Timer (in Beginning) Always at 0:00 00|160FE14E+0000
+cheat=Garian Max HP|160DEFB2+03E7
+cheat=Garian Max Attack|102D0338+03E7
+cheat=Garian Max Defense|102D033A+03E7
+cheat=Always Have Meat|302FB0DC+0001
+cheat=Always Have Captain's Key|302FB0DD+0001
+cheat=Always Have Chocolate|302FB0DE+0001
+cheat=Always Have Bottle|302FB0DF+0001
+cheat=Always Have Magazine|302FB0E0+0001
+cheat=Always Have Bilanium|302FB0E1+0001
+cheat=Always Have Emergency Exit Key|302FB0E2+0001
+cheat=Always Have JLO's Key|302FB0E3+0001
+cheat=Always Have Liquid Nitrogen|302FB0E4+0001
+cheat=Always Have Grid Iron Door Key|302FB0E5+0001
+cheat=Always Have Jloid Badge|302FB0E6+0001
+cheat=Always Have Diary of Wouda|302FB0E7+0001
+cheat=Always Have Blue Rose|302FB0E8+0001
+cheat=Always Have Deadley|302FB0E9+0001
+cheat=Always Have Man's Key|302FB0EA+0001
+cheat=Always Have Key to The Ruins|302FB0EB+0001
+cheat=Always Have Scroll of Lavian|302FB0EC+0001
+cheat=Always Have Copper Ring|302FB0ED+0001
+cheat=Always Have Golden Ring|302FB0EE+0001
+cheat=Always Have Silver Ring|302FB0EF+0001
+cheat=Always Have Warden's Diary 1|302FB0F0+0001
+cheat=Always Have Warden's Diary 2|302FB0F1+0001
+cheat=Always Have Doc's Diary|302FB0F2+0001
+cheat=Always Have Alibaba's Diary 1|302FB0F3+0001
+cheat=Always Have Alibaba's Diary 2|302FB0F4+0001
+cheat=Always Have Silver Key|302FB0F5+0001
+cheat=Always Have Sewer Key|302FB0F6+0001
+cheat=Always Have Passage Way|302FB0F7+0001
+cheat=Always Have Mural Key|302FB0F8+0001
+cheat=Always Have Mural Key|302FB0F9+0001
+cheat=Always Have Mural Key|302FB0FA+0001
+cheat=Always Have Mural Key|302FB0FB+0001
+cheat=Always Have Mural Key|302FB0FC+0001
+cheat=Always Have Mural Key|302FB0FD+0001
+cheat=Always Have Gold Key|302FB0FE+0001
+cheat=Always Have Gold Key|302FB0FF+0001
+cheat=Always Have Graveyard Key|302FB100+0001
+cheat=Always Have Castle Key|302FB102+0001
+cheat=Always Have Glitched Item|302FB103+0001
+cheat=Always Have Not Carrying Item|302FB104+0001
+
+[GAME]
+title=Darklight Conflict (USA)
+serials=T-5022H
+cheat=A Little Extra Durability|1607C9BE+0000
+cheat=Infinite Energy|16071A90+1E00
+
+[GAME]
+title=Daytona USA (USA)
+serials=81200,81606,MK-81200,MK-81606
+cheat=Infinite Time (Arcade Mode)|1607EAAE+0318
+cheat=Number of Cars on Course 1=5|06048072+0005
+cheat=Numbers of Cars on Course 2=5|06048074+0005
+cheat=Number of Cars on Course 3=5|06048076+0005
+cheat=Number of Laps Course 3=6|0604805E+0006
+cheat=Number of Laps Course 1=16|0604805A+0010
+cheat=Number of Laps Course 2=10|0604805C+000A
+cheat=Race Backwards|1600B056+0000
+cheat=Race Sideways|1600B056+4000
+cheat=Race Sideways (Other Way)|1600B056+C000
+cheat=Always Come in 1st Place|16048072+0001+16048074+0001+16048076+0001
+cheat=Infinite Time to Choose Car|1607EBCE+06F0
+
+[GAME]
+title=Daytona USA - Championship Circuit Edition (USA)
+serials=81213,MK-81213
+cheat=Place 1st|160511F8+0100
+cheat=Play As Uma|102FC21C+0009
+cheat=Play As Uma2|102FC21C+000A
+cheat=Stop Timer|16050F6C+0046
+cheat=Stop Lap Timer P1|16050E6E+0000
+cheat=Stop Lap Timer P2|16050EF2+0000
+
+[GAME]
+title=DecAthlete (USA)
+serials=81115,MK-81115
+cheat=Infinite Stamina P2|16090B6E+3000
+cheat=Infinite Stamina P1|16090C3E+3000
+cheat=Infinite Stamina (Arcade Version)|16090C3E+FFFF
+cheat=Infinite Stamina (Decathlon Version)|160A2DBE+FFBD
+cheat=Full Power in Discus|16005DA0+000F
+
+[GAME]
+title=Die Hard Arcade (USA)
+serials=81057,MK-81057
+cheat=Infinite Credits|1609FD74+FF00
+cheat=Infinite Energy P1|D60CC166+0000+160CC166+0072
+cheat=Infinite Rocket Launcher (On Pick-Up)|160CD0A6+0009
+
+[GAME]
+title=Doom (USA)
+serials=T-25405H
+cheat=Invincibility|16089356+0064+1608935A+00C8+16089362+0001
+cheat=Rapid Fire|16089426+0001
+cheat=Have Chainsaw|160893C6+0001
+cheat=Have Shotgun|160893AE+0001
+cheat=Have Double Barrel Shotgun|160893B2+0001
+cheat=Have Chaingun|160893B6+0001
+cheat=Have Rocket Launcher|160893BA+0001
+cheat=Have Plasma Rifle|160893BE+0001
+cheat=Have BFG 9000|160893C0+0001
+cheat=Infinite Bullets|160893CA+03E7
+cheat=Infinite Shotgun Shells|160893CE+03E7
+cheat=Infinite Rockets|160893D6+05FF
+cheat=Infinite Plasma|160893D2+05FF
+cheat=Have Red Key|1608937A+0001
+cheat=Have Yellow Key|16089380+0001
+cheat=Have Blue Key|1608937C+0001
+cheat=Turn On Level Map|16089372+0001
+
+[GAME]
+title=Double Switch (USA)
+serials=T-16207H,T-16207H-0,T-16207H-1
+cheat=255 Captures|160481A2+00FF
+cheat=0 Escapes|160481A4+0000
+cheat=1st Trap Is Armed And Ready To Go Off|1605199C+0300
+cheat=2nd Trap Is Armed And Ready To Go Off|160519A4+0300
+cheat=3rd Trap Is Armed And Ready To Go Off|160519AC+0300
+
+[GAME]
+title=DragonHeart - Fire & Steel (USA)
+serials=T-8117H
+cheat=Infinite Lives|16073358+0003
+cheat=Sword Strength Maxed|160733B0+00FF
+cheat=Armor Strength Maxed|16073364+00FF
+cheat=Infinite Rings|160733AA+03E7
+cheat=Infinite Energy (Pine Forest)|10246B18+6400
+cheat=Infinite Energy (Creek)|1020D798+6400
+cheat=Infinite Energy (Dark Forest)|1020D7E4+6400
+cheat=Infinite Energy (Plundered Farm)|10246C34+6400
+cheat=Infinite Energy (The Woods of The Dragon Mages)|1020D7E4+6400
+cheat=Infinite Energy (Viking Village)|10247228+6400
+cheat=Infinite Energy (Mountains of The Barbarians)|1020D7E4+6400
+cheat=Infinite Energy (Spine of The Dragon Mountains)|1020D808+6400
+cheat=Infinite Energy (Rebel Village)|10246F30+6400
+cheat=Infinite Energy (Ruins of Camelot)|1020D878+6400
+cheat=Infinite Energy (Crypt of Camelot)|1020D8A0+6400
+cheat=Infinite Energy (Battleground)|10247B64+6400
+cheat=Infinite Energy (Castle Entrance)|10246B44+6400
+cheat=Infinite Energy (Castle Battlement)|10246B44+6400
+cheat=Infinite Energy (Castle Tower)|10246B44+6400
+cheat=Infinite Energy (Courtyard)|1020EF74+6400
+cheat=Infinite Energy (Arena)|1020D978+6400
+
+[GAME]
+title=Enemy Zero (USA)
+serials=81076,81076--1,81076-0,81076-1,81076-2,MK-81076
+cheat=Have Voice Recorder|360701CB+0001
+cheat=Have E-Key|360701D3+0001
+cheat=Have VPS|360701CF+0001
+cheat=Infinite Battery|16096EA6+0063
+
+[GAME]
+title=F1 Challenge (USA)
+serials=MK-81206
+cheat=Infinite Fuel (Ferrari)|16017CFC+00FF
+cheat=Tires Always Good (Ferrari)|16017CF8+0EFF
+cheat=Always in 1st Place (Ferrari)|36017CD8+0000
+cheat=1 Lap to Finish The Race (Ferrari)|36017CD9+0007+D6017CD8+1700
+cheat=Infinite Fuel (Tyrrell)|16017C0C+00FF
+cheat=Tires Always Good (Tyrrell)|16017C08+0EFF
+cheat=Always in 1st Place (Tyrrell)|36017BE8+0000
+cheat=1 Lap to Finish The Race (Tyrrell)|36017BE9+0007+D6017BE8+1700
+cheat=Infinite Fuel (McLaren)|16017CD4+00FF
+cheat=Tires Always Good (McLaren)|16017CD0+0EFF
+cheat=Always in 1st Place (McLaren)|36017CB0+0000
+cheat=1 Lap to Finish The Race (McLaren)|36017CB1+0007+16017CB0+1700
+cheat=Infinite Fuel (Williams)|16017C5C+00FF
+cheat=Tires Always Good (Williams)|16017C58+0EFF
+cheat=Always in 1st Place (Williams)|36017C38+0000
+cheat=1 Lap to Finish The Race (Williams)|36017C39+0007+D6017C38+1700
+cheat=Infinite Fuel (Benetton)|16017BBC+00FF
+cheat=Tires Always Good (Benetton)|16017BB8+0EFF
+cheat=Always in 1st Place (Benetton)|36017B98+0000
+cheat=1 Lap to Finish The Race (Benetton)|36017B99+0007+D6017B98+1700
+
+[GAME]
+title=FIFA - Road to World Cup 98 (USA)
+serials=T-5025H
+cheat=Faster Halves|D60F621A+0000+160F621A+0090
+
+[GAME]
+title=FIFA Soccer 97 (USA)
+serials=T-5017H
+cheat=Enable Code (Must Be On)|D6010048+0000
+cheat=Home Team Scores 15|1601659A+000F
+cheat=Home Team Scores 0|1601659A+0000
+cheat=Away Team Scores 15|1601659E+000F
+cheat=Away Team Scores 0|1601659E+0000
+
+[GAME]
+title=Fighters Megamix (USA)
+serials=81073,MK-81073
+cheat=Infinite Time|160F106A+0B00
+cheat=Infinite Energy P1|1606552C+00FA
+cheat=1-Hit Death P1|D606552C+00FA+1606552C+0001
+cheat=Infinite Energy P2|1606732C+00FA
+cheat=1-Hit Death P2|D606732C+00FA+1606732C+0001
+cheat=Enable All Characters|1609FAA8+FFFF+1609FAAA+FFFF
+
+[GAME]
+title=Fighting Vipers (USA)
+serials=81041,MK-81041
+cheat=P1 Needs 1 Match to Win|D60E0008+0000+360E0008+0001
+cheat=P1 Never Wins|360E0008+0000
+cheat=P2 Needs 1 Match to Win|D60E0008+0000+360E0009+0001
+cheat=P2 Never Wins|360E0009+0000
+cheat=25% Energy P1|D60945A0+00FA+16062828+003E+160945A0+003E
+cheat=50% Energy P1|D60945A0+00FA+16062828+007D+160945A0+007D
+cheat=75% Energy P1|D60945A0+00FA+16062828+00B7+160945A0+00B7
+cheat=25% Energy P2|D60945A4+00FA+16064728+003E+160945A4+003E
+cheat=50% Energy P2|D60945A4+00FA+16064728+007D+160945A4+007D
+cheat=75% Energy P2|D60945A4+00FA+16064728+00B7+160945A4+00B7
+cheat=P1 Can't Jump|160627E4+0000
+cheat=P1 Has a Ground Level of 1 Character Off of The Ground|160627E4+0001
+cheat=P1 Has a Ground Level of 2 Characters Off of The Ground|160627E4+0002
+cheat=P2 Can't Jump|160646E4+0000
+cheat=P2 Has a Ground Level Of 1 Character Off of The Ground|160646E4+0001
+cheat=P2 Has a Ground Level of 2 Characters Off of The Ground|160646E4+0002
+cheat=P2 Can't Fall Over|16062E34+0000
+cheat=P1 Can't Fall Over|16064D34+0000
+cheat=P2 is Super Strong And Can Only be Damaged by Throws|16062E32+0000
+cheat=P1 is Super Strong And Can Only be Damaged by Throws|16064D32+0000
+cheat=P1 Infinite Armor|1606281E+0000+16062822+0000
+cheat=P2 Infinite Armor|1606471E+0000+16064722+0000
+cheat=1-Hit Death P1|D60945A0+00FA+16062828+0001+160945A0+0001
+cheat=1-Hit Death P2|D60945A4+00FA+16064728+0001+160945A4+0001
+cheat=No Energy P1|16062828+0000+160945A0+0000
+cheat=P1 Weak Armor|1606281E+FFFF+16062822+FFFF
+cheat=P2 Weak Armor|1606471E+FFFF+16064722+FFFF
+
+[GAME]
+title=Frank Thomas Big Hurt Baseball (USA) (diff)
+serials=T-8138H
+cheat=Player 1 Always Wins|160ADBA8+0500
+
+[GAME]
+title=Frank Thomas Big Hurt Baseball (USA)
+serials=T-8138H
+cheat=P1 Always Wins|160ADBA8+0A00
+cheat=P2 Always Wins|160ADBA8+0A00
+
+[GAME]
+title=Grid Runner (USA)
+serials=T-7025H
+cheat=P1 Infinite Magic|160642D8+00FF
+cheat=P1 No Magic|160642D8+0000
+cheat=P2 Infinite Magic|16064310+00FF
+cheat=P2 No Magic|16064310+0000
+cheat=P1 Never Wins|360642E7+0000
+cheat=P2 Never Wins|3606431F+0000
+
+[GAME]
+title=Guardian Heroes (USA)
+serials=81035,MK-81035
+cheat=Must Be On Code|D6033C60+270F
+cheat=P1 Infinite HP|16033C5E+270F+16033C60+270F
+cheat=Infinite Continues|3601DBA4+0063
+cheat=Infinite Health|1605C942+270F
+cheat=Max Health|1605C946+270F
+cheat=Infinite Magic|1605C952+270F
+cheat=Max Magic|1605C956+270F
+cheat=Infinite Hearts|1605C94A+03E7
+cheat=Max Hearts|1605C94E+03E7
+cheat=Max Money|1605C992+967F+1605C994+0098
+cheat=Max Luck|1605C966+270F
+
+[GAME]
+title=Hang-On GP (USA)
+serials=81202,MK-81202
+cheat=Quick Cash Recovery (Albatross Cliff Reef Course Only)|160B03AA+0000
+
+[GAME]
+title=Heir of Zendor - The Legend and the Land (USA)
+serials=T-7605H
+cheat=Deploy All Ships|1607FEB8+0002
+
+[GAME]
+title=Hexen (USA)
+serials=T-25406H
+cheat=Monsters Off|1608A18E+0001
+cheat=God Mode & No Clipping|1609AFD2+0003
+cheat=God Mode|1609AFD2+0002
+cheat=No Clipping Mode|1609AFD2+0001
+cheat=Show Map|16059D8C+0100
+cheat=Map Things Off|1606DBB6+0000
+cheat=All Keys|1609AF9A+07FF
+cheat=Infinite Blue Mana|1609AFC2+00C8
+cheat=Infinite Green Mana|1609AFC6+00C8
+cheat=Have More Weapons|1609AFB6+0001+1609AFBA+0001+1609AFBE+0001
+cheat=Have Mesh Armor|1609AE68+0019
+cheat=Have Falcon Shield|1609AE6C+0014
+cheat=Have Platiunum Helm|1609AE70+000F
+cheat=Have Dragonskin Bracers|1609AE74+0005
+
+[GAME]
+title=House of the Dead The (USA)
+serials=81802,MK-81802
+cheat=Infinite Lives P1|160B104A+0003
+cheat=Infinite Lives P2|160B114A+0003
+cheat=Infinite Bullets P1|360B109D+0006
+cheat=Infinite Bullets P2|360B109D+0006
+cheat=Infinite Credits|160B6A42+0005
+cheat=Always Red Blood|160BDA78+0000
+cheat=Always Blue Blood|160BDA78+0200
+cheat=Always Purple Blood|160BDA78+0300
+cheat=Debug Menu|160A813A+0008
+cheat=Max Score P1|160B1044+E0FF+160B1046+05F5
+cheat=Max Score P2|160B1144+E0FF+160B1146+05F5
+
+[GAME]
+title=Incredible Hulk, The - The Pantheon Saga (USA)
+serials=T-7905H
+cheat=Infinite Energy|16055D64+0039
+cheat=Can't Pause|16055E40+0000
+
+[GAME]
+title=Last Bronx (USA)
+serials=81078,MK-81078
+cheat=No Energy Player 1|160955B8+0000
+cheat=No Energy Player 2|160955DC+0000
+cheat=25% Health P1|D60955B8+0090+160955B8+0024
+cheat=25% Health P2|D60955DC+0090+160955DC+0024
+cheat=50% Health P1|D60955B8+0090+160955B8+0048
+cheat=50% Health P2|D60955DC+0090+160955DC+0048
+cheat=75% Health P1|D60955B8+0090+160955B8+006C
+cheat=75% Health P2|D60955DC+0090+160955DC+006C
+cheat=1-Hit Death P1|D60955B8+0090+160955B8+0001
+cheat=1-Hit Death P2|D60955DC+0090+160955DC+0001
+
+[GAME]
+title=Last Gladiators - Digital Pinball (USA) (4S)
+serials=T-4804H
+cheat=Infinite Balls|1603AAEC+0003
+cheat=Multi-Balls Lite|1603AB36+0100
+
+[GAME]
+title=Legend of Oasis The (USA)
+serials=81302,MK-81302
+cheat=Giant Character|16088D88+0200+16088D8A+0200
+cheat=Levitate|16088D60+0002
+cheat=Have All Cubes|160886A8+FFFF
+cheat=Have All Spirits|3608870E+003F
+cheat=Always Have Red Scroll|36088713+0009
+cheat=Always Have Grey Scroll|36088714+0009
+cheat=Always Have Green Scroll|36088715+0009
+cheat=Gives You Peach Scroll|36088717+0009
+cheat=Infinite Blue Jewels|36088718+0009
+cheat=Infinite Red Jewels|36088719+0009
+cheat=Infinite Blud Shade|3608871A+0009
+cheat=Infinite Green Jewels|3608871B+0009
+cheat=Infinite Sound Jewels|3608871C+0009
+cheat=Infinite Tan Jewels|3608871D+0009
+cheat=Infinite Bows|3608871F+0009
+cheat=Infinite Daggers|36088720+0009
+cheat=Always Have Arrows|36088721+0009
+cheat=Infinite Wands|36088722+0009
+cheat=Debug Mode On|16088724+123B
+
+[GAME]
+title=Loaded (USA)
+serials=T-12519H
+cheat=Infinite Ammo P1|160E6F4A+03E8+160F0B5A+03E8
+cheat=Infinite Specials P1|160E6F4C+0005+160F0B66+0005
+cheat=Infinite Health Level 1 P1|160F0B5E+4000+1026F994+4000
+cheat=Infinite Lives P1|160E6F4E+0028+160F0B62+0028
+cheat=Weapon Maxed Out P1|160E6F48+7FFF+160F0E14+7FFF
+cheat=Infinite Ammo P2|160E6FDA+03E8+160F0B8A+03E8
+cheat=Infinite Specials P2|160E6FDC+0005+160F0B96+0005
+cheat=Infinite Health Level 1 P2|160F0B8E+4000+1026FA1C+4000
+cheat=Infinite Lives P2|160E6FDE+0028+160F0B92+0028
+cheat=Weapon Maxed Out P2|160E6FD8+7FFF+160F0E14+7FFF
+cheat=Have All Keys|160EF9D2+000F+160F0B6A+000F
+cheat=Infinite Health Level 2 P1|102711F0+4000
+cheat=Infinite Health Level 2 P2|10271278+4000
+cheat=Infinite Health Level 3 P1|10266000+4000
+cheat=Infinite Health Level 3 P2|10266088+4000
+cheat=Infinite Health Level 4 P1|10268000+4000
+cheat=Infinite Health Level 4 P2|10268088+4000
+cheat=Infinite Health Level 5 P1|1026DA28+4000
+cheat=Infinite Health Level 5 P2|1026DAB0+4000
+cheat=Infinite Health Level 6 P1|1025F7B8+4000
+cheat=Infinite Health Level 6 P2|1025F840+4000
+cheat=Infinite Health Level 7 P1|102677EC+4000
+cheat=Infinite Health Level 7 P2|10267874+4000
+cheat=Infinite Health Level 8 P1|102708BC+4000
+cheat=Infinite Health Level 8 P2|10270944+4000
+cheat=Infinite Health Level 9 P1|1027199C+4000
+cheat=Infinite Health Level 9 P2|10271A24+4000
+cheat=Infinite Health Level 10 P1|10254C5C+4000
+cheat=Infinite Health Level 10 P2|10254CE4+4000
+cheat=Infinite Health Level 11 P1|10265328+4000
+cheat=Infinite Health Level 11 P2|102653B0+4000
+cheat=Infinite Health Level 12 P1|1026AF84+4000
+cheat=Infinite Health Level 12 P2|1026B00C+4000
+cheat=Infinite Health Level 13 P1|10268214+4000
+cheat=Infinite Health Level 13 P2|1026929C+4000
+cheat=Infinite Health Level 14 P1|10266D64+4000
+cheat=Infinite Health Level 14 P2|10266DEC+4000
+cheat=Infinite Health Level 15 P1|1026B104+4000
+cheat=Infinite Health Level 15 P2|1026B18C+4000
+
+[GAME]
+title=Madden NFL 97 (USA)
+serials=T-5010H
+cheat=Infinite Time Outs Home|1605B97E+0004
+cheat=Infinite Time Outs Away|160599BE+0004
+cheat=Home Team Scores 0|1605B97C+0000
+cheat=Extra Teams|1605510A+006B
+cheat=Infinite Downs|16060DA8+0001
+cheat=Infinite Time|1605D458+012C
+cheat=Infinite Time To Choose A Defensive Play|16052D40+3500
+cheat=P1 Has No Time Outs|1605B97E+0000
+cheat=P2 Has No Time Outs|160599BE+0000
+
+[GAME]
+title=Magic Carpet (USA)
+serials=T-5006H
+cheat=Infinite Health|1022CBDA+0001
+
+[GAME]
+title=Magic Knight Rayearth (USA)
+serials=T-12706H
+cheat=Infinite HP Hikaru|360BFC4B+0014+360BFC4C+0014
+cheat=Infinite MP Hikaru|360BFC4D+0014+360BFC4E+0014
+cheat=Infinite HP Umi|360BFC55+0014+360BFC56+0014
+cheat=Infinite MP Umi|360BFC57+0014+360BFC58+0014
+cheat=Infinite HP Fuu|360BFC5F+0014+360BFC60+0014
+cheat=Infinite MP Fuu|360BFC61+0014+360BFC62+0014
+
+[GAME]
+title=Marvel Super Heroes (USA)
+serials=T-1214H
+cheat=Infinite Health P1|160949FC+0090
+cheat=Infinite Health P2|160A644C+0090
+cheat=No Energy Player 1|360949FD+0000
+cheat=No Energy Player 2|360A644D+0000
+cheat=Max Infinity Bar Player 1|36094A01+00FF
+cheat=Max Infinity Bar Player 2|360A6451+00FF
+cheat=Infinite Time|160961F8+99FF
+cheat=Max Score P1|160949F0+E0FF+160949F2+05F5
+cheat=Max Score P2|16094890+E0FF+16094892+05F5
+
+[GAME]
+title=Maximum Force (USA)
+serials=T-9707H
+cheat=Infinite Credits P1|160864AE+0009
+cheat=Infinite Credits P2|160864B2+0009
+cheat=Infinite Health P1|16086222+0005
+cheat=Infinite Health P2|160862AE+0005
+cheat=Machine Gun P1|16086272+0001
+cheat=Machine Gun P2|160862FE+0001
+cheat=No Reload P1|16086276+0008
+cheat=No Reload P2|16086302+0008
+cheat=Shotgun P1|16086272+0002
+cheat=Shotgun P2|160862FE+0002
+cheat=Infinite Ammo P1|16086276+0008
+cheat=Infinite Ammo P2|16086302+0008
+
+[GAME]
+title=Mega Man 8 (USA)
+serials=T-1216H
+cheat=Have Astro Crush|16036204+0100
+cheat=Infinite Astro Crush|16036206+2800
+cheat=Have Homing Sniper|16036200+0100
+cheat=Infinite Homing Snipers|16036202+2800
+cheat=Invincibility|16030006+0053
+cheat=Infinite Bolts|1602DADC+0063
+cheat=Infinite Rush Power|1602DAAC+2800
+
+[GAME]
+title=Mega Man X4 (USA)
+serials=T-1219H
+cheat=Invulnerability|16054988+2020
+cheat=Infinite Lives|1605490C+0300
+
+[GAME]
+title=Mortal Kombat II (USA)
+serials=T-8103H
+cheat=Infinite Energy P1|160BDB70+00A6
+cheat=No Energy P2|160BDD04+0000
+cheat=Infinite Energy P2|160BDD04+00A6
+cheat=Infinite Credits|160BD9DE+0009
+cheat=No Energy P1|160BDB70+0000
+cheat=25% Energy P1|D60BDB70+00A6+160BDB70+0029
+cheat=50% Energy P1|D60BDB70+00A6+160BDB70+0053
+cheat=75% Energy P1|D60BDB70+00A6+160BDB70+007C
+cheat=1-Hit Death P1|D60BDB70+00A6+160BDB70+0001
+cheat=25% Energy P2|D60BDD04+00A6+160BDD04+0029
+cheat=50% Energy P2|D60BDD04+00A6+160BDD04+0053
+cheat=75% Energy P2|D60BDD04+00A6+160BDD04+007C
+cheat=1-Hit Death Energy P2|D60BDD04+00A6+160BDD04+0001
+
+[GAME]
+title=Mortal Kombat Trilogy (USA)
+serials=T-9704H
+cheat=25% Energy P1|D6083ED4+00A6+16083ED4+0029
+cheat=50% Energy P1|D6083ED4+00A6+16083ED4+0053
+cheat=75% Energy P1|D6083ED4+00A6+16083ED4+007C
+cheat=1-Hit Death P1|D6083ED4+00A6+16083ED4+0001
+cheat=25% Energy P2|D608404C+00A6+1608404C+0029
+cheat=50% Energy P2|D608404C+00A6+1608404C+0053
+cheat=75% Energy P2|D608404C+00A6+1608404C+007C
+cheat=1-Hit Death Energy P2|D608404C+00A6+1608404C+0001
+cheat=FAKE Infinite Aggressor P2|1607B808+0000
+cheat=FAKE Infinite Aggressor P1|1607BA68+0000
+cheat=Open '?' in Options|1608430A+0001
+
+[GAME]
+title=Mr. Bones (USA)
+serials=81016,81016-0,81016-1,MK-81016
+cheat=Infinite|160252FE+000E
+
+[GAME]
+title=NASCAR 98 (USA)
+serials=T-5028H
+cheat=Low Lap Time|102B8556+006B
+
+[GAME]
+title=NBA Action 96 98 (USA)
+cheat=Infinite Time Outs Away Team|160EE05C+0005
+cheat=Infinite Time Outs Home Team|160EE052+0005
+cheat=No Shot Clocks|16084A5A+02B0
+
+[GAME]
+title=NBA Jam Extreme (USA)
+serials=T-8120H
+cheat=Computer Assistance is Off|360FBFBA+0000
+cheat=Computer Assistance is On|360FBFBA+0001
+cheat=P1 Has no Turbo|160A0B6A+0000
+cheat=P2 Has no Turbo|160A0C56+0000
+cheat=P3 Has no Turbo|160A0D42+0000
+cheat=P4 Has no Turbo|160A0E3E+0000
+
+[GAME]
+title=NBA Live 97 (USA)
+serials=T-5015H
+cheat=Home Team Scores 0|1609D076+0000
+cheat=Away Team Scores 0|1609D176+0000
+cheat=Max Defensive Awareness|16083726+00FF
+cheat=Max Defensive Rebounds|160836C6+00FF
+cheat=Max Offensive Awareness|16083706+00FF
+cheat=Max Offensive Rebounds|160836A6+00FF
+cheat=Maximum 3-Pointers|16083606+00FF
+cheat=Maximum Blocking|16083686+00FF
+cheat=Maximum Dribbling|160837A6+00FF
+cheat=Maximum Dunking|16083646+00FF
+cheat=Maximum Fatigue|160835C6+00FF
+cheat=Maximum Field Goals|160835E6+00FF
+cheat=Maximum Free Throws|16083626+00FF
+cheat=Maximum Jumping|16083786+00FF
+cheat=Maximum Passing|160836E6+00FF
+cheat=Maximum Quickness|16083766+00FF
+cheat=Maximum Shot Range|160837E6+00FF
+cheat=Maximum Speed|16083746+00FF
+cheat=Maximum Stealing|16083666+00FF
+cheat=Maximum Strength|160837C6+00FF
+cheat=Press Cheat Device Button To Stop Clock|1609E656+2A30
+cheat=Stop Shot Clock|1609E712+05A0
+
+[GAME]
+title=NFL '97 (USA)
+serials=81111,MK-81111
+cheat=Infinite Time to Choose Your Play|16092B8E+06A0
+cheat=Infinite Time|16092B8A+34BC
+cheat=Infinite Time Outs Home Team|16095A82+0004
+cheat=No Time Outs Home Team|16095A82+0000
+cheat=Infinite Time Outs Away Team|16096AB2+0004
+cheat=No Time Outs Away Team|16096AB2+0000
+
+[GAME]
+title=NHL All-Star Hockey (USA)
+serials=81102,MK-81102
+cheat=Enable Code (Must Be On)|D6043888+414E
+
+[GAME]
+title=Night Warriors - Darkstalkers' Revenge (USA)
+serials=T-1208H
+cheat=Infinite Energy P1|16076C66+0090
+cheat=Infinite|16076E24+0009
+cheat=No|16077228+0000
+cheat=Infinite|16077228+0009
+cheat=No|16076E24+0000
+cheat=Infinite Energy P2|1607706A+0090
+cheat=25% Energy P1|D6076C66+0090+16076C66+0024
+cheat=50% Energy P1|D6076C66+0090+16076C66+0048
+cheat=75% Energy P1|D6076C66+0090+16076C66+006C
+cheat=No Energy P1|16076C66+0000
+cheat=1-Hit Death Energy P1|D6076C66+0090+16076C66+0001
+cheat=25% Energy P2|D607706A+0090+1607706A+0024
+cheat=50% Energy P2|D607706A+0090+1607706A+0048
+cheat=75% Energy P2|D607706A+0090+1607706A+006C
+cheat=No Energy P2|1607706A+0000
+cheat=1-Hit Death P2|D607706A+0090+1607706A+0001
+
+[GAME]
+title=Nights into Dreams... (USA)
+serials=193226,81020,MK-81020
+cheat=Infinite Time|160FFC12+EA30
+cheat=Infinite Speed Thrusts|160FFE56+0064
+cheat=Infinite Blue Orbs|160FFE58+63FF
+cheat=1 Orb Needed to Finish Level|160FFEC2+0000
+
+[GAME]
+title=Off-World Interceptor Extreme (USA)
+serials=T-15908H
+cheat=Enable Code (Must Be On)|D602A83C+9881
+cheat=Infinite Nitro's|3025CDF5+0014
+cheat=Infinite Missiles|3025CDF7+0014
+cheat=Infinite Cash|1025CDFC+0090
+cheat=Infinite Armor|1602A898+0069
+cheat=Inifnite Clones/Cars|3025CDFA+0033
+
+[GAME]
+title=Pandemonium! (USA)
+serials=T-15914H
+cheat=Infinite Credits|16066068+0302
+cheat=Infinite Health|1606606A+0200
+
+[GAME]
+title=Panzer Dragoon (USA)
+serials=81009,MK-81009
+cheat=Infinite Energy|1607FB08+0100
+cheat=Infinite Credits|16084BAA+0005
+
+[GAME]
+title=Panzer Dragoon Demo (Europe)
+cheat=Enable Code (Must Be On)|D6045980+5468+060459D8+436E+060459DA+6465+060459DC+2020+060459DE+6279+060459E4+6D72+060459E6+7361+060459E8+7475+060459EA+726E+060459EC+4074+060459EE+656C+060459F0+6570+060459F2+6F72+060459F4+742E+060459F6+636F+060459F8+6D00+D60459E2+0000
+cheat=Infinite Health|1607CAF8+0100
+cheat=Play Level 1|36045A55+0031+36045A61+0031+36045A6D+0031+36045A79+0031
+cheat=Play Level 3 (???)|36045A55+0033+36045A61+0033+36045A6D+0033+36045A79+0033
+
+[GAME]
+title=Panzer Dragoon II Zwei (USA)
+serials=81022,MK-81022
+cheat=Infinite Berserk Meter|160730AC+00B4
+cheat=Infinite Energy|160730A8+0080+160730A4+0080
+cheat=Auto Berserk Recharge|D60730AC+0000+160730AC+00B4
+cheat=100% Kills|160730EC+0064+160730EE+0064
+cheat=Stop Boss Timer|1607E766+1194
+
+[GAME]
+title=Powerslave (USA)
+serials=T-13205H
+cheat=All-Seeing Eye|1605186E+0001
+
+[GAME]
+title=Quake (USA)
+serials=81066,MK-81066
+cheat=Invincible|16074A52+00FF
+cheat=Infinite Armor|16074A5A+00FF
+cheat=Infinite Shotgun Ammo|16074A66+00FF+16074A4A+00FF
+cheat=Infinite Nailgun Ammo|16074A6E+00FF+16074A72+00FF
+cheat=Infinite Rocket Grenade|16074A76+00FF+16074A7A+00FF
+cheat=Infinite Thunderbolt|16074A7E+00FF
+cheat=Quad Damage Always On|16074C52+02F7
+cheat=Have All Guns|16074A42+FF00
+
+[GAME]
+title=Rayman (USA)
+serials=T-17701H
+cheat=Infinite Lives|160A6D20+0003
+cheat=99 Orbs Collected|160A6D26+0063
+cheat=Unlimited Health|160A6D24+0002+160A6D90+0200
+
+[GAME]
+title=Resident Evil (USA)
+serials=T-1221H
+cheat=Eternal Life (Jill)|102F51AC+005C
+cheat=Eternal life (Chris)|102F51AC+008C
+cheat=Infinite Shotgun|102F8784+0363
+cheat=Freeze Battle Mode Time|102FFFA2+0000
+cheat=All Weapons In Inventory Box When You Start New Game|D02F867C+00A0+102F877A+030F+102F877C+040F+102F877E+060F+102F8780+070F+102F8782+0A0F+102F8778+050F+102F8776+080F+102F8774+090F
+cheat=Increases Menu Item (Both)|302F8785+00FF+302F8787+00FF+302F8789+00FF+302F878B+00FF+302F878D+00FF+302F878F+00FF+302F8791+00FF+302F8793+00FF
+cheat=All Items In Chest - Set 1|102F8724+3DFF+102F8726+41FF+102F8728+06FF+102F872A+07FF+102F872C+08FF+102F872E+09FF+102F8730+3EFF+102F8732+13FF+102F8734+14FF+102F8736+15FF+102F8738+16FF+102F873A+17FF+102F873C+18FF+102F873E+19FF+102F8740+1AFF
+cheat=All Items in Chest - Set 2|102F8742+1BFF+102F8744+1CFF+102F8746+1DFF+102F8748+1EFF+102F874A+1FFF+102F874C+20FF+102F874E+21FF+102F8750+22FF+102F8752+23FF+102F8754+24FF+102F8756+25FF+102F8758+26FF+102F875A+27FF+102F875C+28FF+102F875E+29FF
+cheat=All Items in Chest - Set 3|102F8760+2AFF+102F8762+2BFF+102F8764+2CFF+102F8766+2DFF+102F8768+2EFF+102F876A+2FFF+102F876C+30FF+102F876E+31FF+102F8770+33FF+102F8772+34FF+102F8774+35FF+102F8776+36FF+102F8778+37FF+102F877A+38FF+102F877C+39FF
+cheat=All Items in Chest - Set 4|102F877E+3AFF+102F8780+3BFF+102F8782+3CFF
+cheat=Open Most Doors|102F86B4+BFDF+102F86B6+CF7E
+cheat=Overall Game Playing Time At End of Game Is 00'00'00|102F867C+0000
+cheat=Play As Chris With Jill's Voice And Storyline|102F8668+0000
+cheat=Play As Jill With Chris's Voice And Storyline|102F8668+0001
+cheat=Turn Knife Into Rocket Launcher|102F8784+0AFF
+
+[GAME]
+title=Rise 2 - Resurrection (USA) (En,Fr,De,Es,It)
+serials=T-8114H
+cheat=Infinite Health P1|1605089E+0078
+cheat=Infinite Health P2|1605093A+0078
+cheat=P1 Can't Move|16050876+FFE9
+cheat=25% Health P1|D605089E+0078+1605089E+001E
+cheat=50% Health P1|D605089E+0078+1605089E+003C
+cheat=75% Health P1|D605089E+0078+1605089E+005A
+cheat=No Health P1|1605089E+0000
+cheat=1-Hit Death P1|D605089E+0078+1605089E+0001
+cheat=25% Health P2|D605093A+0078+1605093A+001E
+cheat=50% Health P2|D605093A+0078+1605093A+003C
+cheat=75% Health P2|D605093A+0078+1605093A+005A
+cheat=No Health P2|1605093A+0000
+cheat=1-Hit Death P2|D605093A+0078+1605093A+0001
+
+[GAME]
+title=Road & Track Presents - The Need for Speed (USA) (En,De)
+serials=T-5009H
+cheat=Timer Counts Fast|1607B48A+0300+1607B48E+0301
+cheat=Timer Never Passes 00:01.0|D60FF186+0160+160FF186+0130
+
+[GAME]
+title=Romance of the Three Kingdoms IV - Wall of Fire (USA)
+serials=T-7601H
+cheat=Infinite Money|160C613E+2130+160DFA40+22B8+1020126A+9F62
+
+[GAME]
+title=Saturn Bomberman (Europe)
+serials=MK81070-50
+cheat=P1 Bombs|360D5ACF+09FF
+cheat=P1 Walk Through Walls|360D5AA3+0901
+cheat=P1 Extras|360D5AD0+00FF
+cheat=P1 Fire|360D5AC5+0925
+cheat=P1 Size|360D5AD7+0906
+cheat=P1 Life|360D5A97+09FF
+cheat=P1 Head Only|360D5AC1+0901
+cheat=P1 Speed|360D5A9D+0901
+cheat=P1 Collect Player|360D5AD9+0901
+cheat=P1 Invisible|360D5AA7+0902
+cheat=P2 Bombs|360D5B4B+09FF
+cheat=P2 Walk Through Walls|360D5B1F+0901
+cheat=P2 Extras|360D5B4C+00FF
+cheat=P2 Fire|360D5B41+0925
+cheat=P2 Size|360D5B53+0906
+cheat=P2 Life|360D5B13+09FF
+cheat=P2 Head Only|360D5B3D+0901
+cheat=P2 Speed|360D5B19+0901
+cheat=P2 Collect Player|360D5B55+0901
+cheat=P2 Invisible|360D5B23+0902
+cheat=P3 Bombs|360D5BC7+09FF
+cheat=P3 Walk Through Walls|360D5B9B+0901
+cheat=P3 Extras|360D5BC8+00FF
+cheat=P3 Fire|360D5BBD+0925
+cheat=P3 Size|360D5BCF+0906
+cheat=P3 Life|360D5B8F+09FF
+cheat=P3 Head Only|360D5BB9+0901
+cheat=P3 Speed|360D5B95+0901
+cheat=P3 Collect Player|360D5BD1+0901
+cheat=P3 Invisible|360D5B9F+0902
+cheat=P4 Bombs|360D5C43+09FF
+cheat=P4 Walk Through Walls|360D5C17+0901
+cheat=P4 Extras|360D5C44+00FF
+cheat=P4 Fire|360D5C39+0925
+cheat=P4 Size|360D5C4B+0906
+cheat=P4 Life|360D5C0B+09FF
+cheat=P4 Head Only|360D5C35+0901
+cheat=P4 Speed|360D5C11+0901
+cheat=P4 Collect Player|360D5C4D+0901
+cheat=P4 Invisible|360D5C1B+0902
+cheat=P5 Bombs|360D5CBF+09FF
+cheat=P5 Walk Through Walls|360D5C93+0901
+cheat=P5 Extras|360D5CC0+00FF
+cheat=P5 Fire|360D5CB5+0925
+cheat=P5 Size|360D5CC7+0906
+cheat=P5 Life|360D5C87+09FF
+cheat=P5 Head Only|360D5CB1+0901
+cheat=P5 Speed|360D5C8D+0901
+cheat=P5 Collect Player|360D5CC9+0901
+cheat=P5 Invisible|360D5C97+0902
+cheat=P6 Bombs|360D5D3B+09FF
+cheat=P6 Walk Through Walls|360D5D0F+0901
+cheat=P6 Extras|360D5D3C+00FF
+cheat=P6 Fire|360D5D31+0925
+cheat=P6 Size|360D5D43+0906
+cheat=P6 Life|360D5D03+09FF
+cheat=P6 Head Only|360D5D2D+0901
+cheat=P6 Speed|360D5D09+0901
+cheat=P6 Collect Player|360D5D45+0901
+cheat=P6 Invisible|360D5D13+0902
+cheat=P7 Bombs|360D5DB7+09FF
+cheat=P7 Walk Through Walls|360D5D8B+0901
+cheat=P7 Extras|360D5DB8+00FF
+cheat=P7 Fire|360D5DAD+0925
+cheat=P7 Size|360D5DBF+0906
+cheat=P7 Life|360D5D7F+09FF
+cheat=P7 Head Only|360D5DA9+0901
+cheat=P7 Speed|360D5D85+0901
+cheat=P7 Collect Player|360D5DC1+0901
+cheat=P7 Invisible|360D5D8F+0902
+cheat=P8 Bombs|360D5E33+09FF
+cheat=P8 Walk Through Walls|360D5E07+0901
+cheat=P8 Extras|360D5E34+00FF
+cheat=P8 Fire|360D5E29+0925
+cheat=P8 Size|360D5E3B+0906
+cheat=P8 Life|360D5DFB+09FF
+cheat=P8 Head Only|360D5E25+0901
+cheat=P8 Speed|360D5E01+0901
+cheat=P8 Collect Player|360D5E3D+0901
+cheat=P8 Invisible|360D5E0B+0902
+cheat=P9 Bombs|360D5EAF+09FF
+cheat=P9 Walk Through Walls|360D5E83+0901
+cheat=P9 Extras|360D5EB0+00FF
+cheat=P9 Fire|360D5EA5+0925
+cheat=P9 Size|360D5EB7+0906
+cheat=P9 Life|360D5E77+09FF
+cheat=P9 Head Only|360D5EA1+0901
+cheat=P9 Speed|360D5E7D+0901
+cheat=P9 Collect Player|360D5EB9+0901
+cheat=P9 Invisible|360D5E87+0902
+cheat=P10 Bombs|360D5F2B+09FF
+cheat=P10 Walk Through Walls|360D5EFF+0901
+cheat=P10 Extras|360D5F2C+00FF
+cheat=P10 Fire|360D5F21+0925
+cheat=P10 Size|360D5F33+0906
+cheat=P10 Life|360D5EF3+09FF
+cheat=P10 Head Only|360D5F1D+0901
+cheat=P10 Speed|360D5EF9+0901
+cheat=P10 Collect Player|360D5F34+0901
+cheat=P10 Invisible|360D5F03+0902
+
+[GAME]
+title=Scud - The Disposable Assassin (USA)
+serials=14003,MK-14003
+cheat=Spread Shot P2|16045472+0003
+cheat=Infinite Health P1|1603AADC+0000
+
+[GAME]
+title=Sega Rally Championship (USA)
+serials=80012,81207,MK-80012,MK-81207
+cheat=Infinite Time|160B0536+9911
+cheat=Super Road Grip|160B0344+0000+160B0346+0000+160B019A+0000+160B01B0+0000
+cheat=Always In Super Car|160AA80A+0201
+cheat=Max Speed 150 MPH|160B038A+8DBC
+cheat=Select Lancia & Lakeside|16040062+0600
+
+[GAME]
+title=Sega Touring Car Championship (USA)
+serials=81216,MK-81216
+cheat=Low Course Time|16006664+0000+1600666C+0000
+cheat=Infinite Time|1600669A+0244
+
+[GAME]
+title=Shining Wisdom (USA)
+serials=GS-9057,MK81381-50
+cheat=Have Healing Herb|3600611A+0001
+cheat=Have Mole Claw|36006143+0001
+cheat=Have Monkey Suit|36006142+0001
+cheat=Have Pegasus Helm|36006146+0001
+cheat=Have Shining Sword|3600613C+0001
+cheat=Have Slide Shoes|3600613E+0001
+cheat=Infinite Health|1600615A+003B
+cheat=Infinite Money|16006114+2500
+
+[GAME]
+title=Shining the Holy Ark (USA)
+serials=81306,MK-81306
+cheat=Infinite Money|16021882+FFFF
+
+[GAME]
+title=Shinobi Legions (USA)
+serials=T-2301H
+cheat=Invincible|160EA2FC+FFFF
+
+[GAME]
+title=SimCity 2000 (USA)
+serials=T-12601H
+cheat=Infinite Money|1607AEE8+3B9B+1607AEEA+0F00
+cheat=Infinite Population|1607AF58+3B9B+1607AF5A+0F00
+
+[GAME]
+title=Solar Eclipse (USA)
+serials=T-15911H
+cheat=Infinite Lives & Missiles|10265374+0909
+cheat=Infinite Energy|102652B8+0069+10265278+0069
+
+[GAME]
+title=Sonic 3D Blast (USA)
+serials=81062,MK-81062
+cheat=Infinite Lives|16097C2E+0009
+cheat=Time Always 0:00|1609800E+0000
+cheat=Gives Sonic 999 Rings|16098008+0999+1609800C+03E7
+cheat=Gives Sonic 9 Medals|16097C5E+0009
+cheat=Debug Mode On|1608A626+0001
+cheat=Gives Sonic 999 Rings (Bonus Levels)|160FFC94+03E7
+cheat=Invincibility (Sonic Flashes)|160A44AC+0060
+
+[GAME]
+title=Sonic Jam (USA)
+serials=81079,MK-81079
+cheat=Sonic 1 - Debug (Hold A and press Start at the Title screen)|360FFFFA+0101
+cheat=Sonic 1 - Have All Emeralds|160FFE56+0006
+cheat=Sonic 1 - Infinite Lives|160FFE12+0300
+cheat=Sonic 1 - Infinite Oxygen|160FFE14+001C
+cheat=Sonic 1 - Infinite Rings|160FFE20+00FD
+cheat=Sonic 1 - Infinite Shield|160FFE2C+0001
+cheat=Sonic 1 - Infinite Time|160FFE24+0006
+cheat=Sonic 2 - Defeat Final Stage Bosses With 1 Hit|360FB461+0001
+cheat=Sonic 2 - Have All Emeralds|160FFFB0+FF07
+cheat=Sonic 2 - Infinite Lives|160FFE12+0300
+cheat=Sonic 2 - Infinite Oxygen|160FB028+1C00
+cheat=Sonic 2 - Infinite Rings|160FFE20+00FD
+cheat=Sonic 2 - Infinite Shield|160FB02A+0002
+cheat=Sonic 2 - Infinite Time|160FFE24+0006
+cheat=Sonic 2 - Invincibility For Sonic (Enemies Can't Touch You/Can't collect Rings)|360FB030+00FF
+cheat=Sonic 2 - Invincibility/Invisibility (Get Shield to see where you are)|360FB031+0040
+cheat=Sonic 2 - Play As Super Sonic (No Powers)|360FFE19+0001
+cheat=Sonic 3 - 1 Blue Ball To Finish Bonus Stages|160FE438+0001
+cheat=Sonic 3 - 99 Rings|160FFE20+0063
+cheat=Sonic 3 - Have All Emeralds|160FFFB0+0007
+cheat=Sonic 3 - Infinite Lives|160FFE12+0300
+cheat=Sonic 3 - Infinite Time|160FFE24+0006
+cheat=Sonic World - Have 100 Rings|160FFF18+0001+160FFF1A+0000+160FFD26+0064
+cheat=Sonic World - Have All Five Blue Points Activated & Have All Seven Secret Cards Touched|160FFC2C+0507
+cheat=Sonic World - Have All Three Balloons Popped|160FFC2E+0300
+cheat=Sonic World - Have All Three Red Points Activated|160FFC28+0003
+cheat=Sonic World - Have The Giant Credits Ring Activated|160FFC44+0001
+cheat=Sonic World - Have Touched Miles|160FFC2A+0001
+cheat=Sonic World - Infinite Time To Complete Missions|160FFEEE+0001
+cheat=Sonic World - Unlock All Missions In The Sonic World|160FFC30+00FF
+cheat=Universal - Enable Debug Mode|360FFFFA+0001
+
+[GAME]
+title=Sonic R (USA)
+serials=191306,81800,MK-81800
+cheat=99 Rings|1600B3F0+0063
+cheat=Place 1st In Grand Prix Race|1600B434+0001
+cheat=Always Have 5 Sonic Coins|1600BD5E+0005
+cheat=Always Have 999 Rings|1600B3F0+0FFF
+
+[GAME]
+title=Spot Goes to Hollywood (USA)
+serials=T-7001H
+cheat=Always Have Shield Special Weapon|1606700A+0001+16068A82+0007
+
+[GAME]
+title=Star Fighter (USA)
+serials=T-8135H
+cheat=Infinite Energy|160BF4E6+000A
+cheat=Infinite ECM's|160BF506+0063
+cheat=Thruster Upgrade|160BF4DA+0063
+cheat=Control Upgrade|160BF4DE+0011
+cheat=Infinite Lives|16092D1A+0003
+
+[GAME]
+title=Street Fighter - The Movie (USA)
+serials=T-8105H
+cheat=Infinite Energy P1|16050A86+0070+1605099A+0070+1605099C+0070
+cheat=Infinite Energy P2|16050E26+0070+16050D3A+0070+16050D3C+0070
+cheat=25% Energy P1|D605099C+0070+16050A86+001C+1605099A+001C+1605099C+001C
+cheat=50% Energy P1|D605099C+0070+16050A86+0038+1605099A+0038+1605099C+0038
+cheat=75% Energy P1|D605099C+0070+16050A86+0054+1605099A+0054+1605099C+0054
+cheat=No Energy P1|16050A86+0000+1605099A+0000+1605099C+0000
+cheat=1-Hit Death P1|D605099C+0070+16050A86+0001+1605099A+0001+1605099C+0001
+cheat=25% Energy P2|D6050D3C+0070+16050E26+001C+16050D3A+001C+16050D3C+001C
+cheat=50% Energy P2|D6050D3C+0070+16050E26+0038+16050D3A+0038+16050D3C+0038
+cheat=75% Energy P2|D6050D3C+0070+16050E26+0054+16050D3A+0054+16050D3C+0054
+cheat=No Energy P2|16050E26+0000+16050D3A+0000+16050D3C+0000
+cheat=1-Hit Death P2|D6050D3C+0070+16050E26+0001+16050D3A+0001+16050D3C+0001
+
+[GAME]
+title=Street Fighter Alpha 2 (USA)
+serials=T-1213H
+cheat=P1 Unlimited Health|1604CB14+0090
+cheat=P1 Super Meter Full|1604CB76+0090
+cheat=P1 Super Meter Not Full|1604CB76+0000
+cheat=P1 Infinite Custom Combos|1604CD52+0000
+cheat=P1 No Custom Combos|1604CB38+0000
+cheat=P2 Unlimited Health|1604CF14+0090
+cheat=P2 Super Meter Full|1604CF76+0090
+cheat=P2 Super Meter Not Full|1604CF76+0000
+cheat=25% Energy P1|D604CB14+0090+1604CB14+0024
+cheat=50% Energy P1|D604CB14+0090+1604CB14+0048
+cheat=75% Energy P1|D604CB14+0090+1604CB14+006C
+cheat=25% Energy P2|D604CF14+0090+1604CF14+0024
+cheat=50% Energy P2|D604CF14+0090+1604CF14+0048
+cheat=75% Energy P2|D604CF14+0090+1604CF14+006C
+cheat=1-Hit Death P1|D604CB14+0090+1604CB14+0001
+cheat=No Energy P1|1604CB14+0000
+cheat=1-Hit Death P2|D604CF14+0090+1604CF14+0001
+cheat=No Energy P2|1604CF14+0000
+cheat=Fireball Destruction P1|1604CB1C+0010
+cheat=No Blocking P1|1604CB18+0000
+cheat=No Blocking P2|1604CF18+0000
+cheat=Dumb CPU P1|3604CB23+00FF
+cheat=Dumb CPU P2|3604CF23+00FF
+
+[GAME]
+title=Street Fighter Collection (USA) (Disc 1)
+serials=T-1222H,T-1222H-0
+cheat=Both Players CPU Controlled|1602A9DC+FFFF
+cheat=P1 Play as Akuma|1602B284+0001
+cheat=P2 Play as Akuma|1602B5F0+0001
+cheat=P1 Level 0 Power Bar|1602B1B0+0000
+cheat=P1 Level 1 Power Bar|1602B1B0+1000
+cheat=P1 Level 2 Power Bar|1602B1B0+2000
+cheat=P1 Level 3 Power Bar|1602B1B0+3000
+cheat=P1 Low Health|1602AFA0+0001
+cheat=P1 No Health|1602AFA0+0000
+cheat=P1 One Third Health|1602AFA0+0030
+cheat=P1 Two Third Health|1602AFA0+0060
+cheat=P2 Infinite Health|1602B30C+0090
+cheat=P2 Level 0 Power Bar|1602B51C+0000
+cheat=P2 Level 1 Power Bar|1602B51C+1000
+cheat=P2 Level 2 Power Bar|1602B51C+2000
+cheat=P2 Level 3 Power Bar|1602B51C+3000
+cheat=P2 Low Health|1602B30C+0001
+cheat=P2 No Health|1602B30C+0000
+cheat=P2 One Third Health|1602B30C+0030
+cheat=P2 Two Third Health|1602B30C+0060
+
+[GAME]
+title=Theme Park (USA)
+serials=T-5001H
+cheat=Unlimited Money|160DF784+0FFF+160DF786+0FFF
+
+[GAME]
+title=Tomb Raider (USA)
+serials=T-7910H
+cheat=Infinite Air|1609447E+0708
+cheat=Infinite Shotgun Shells|1609452A+0030
+cheat=Infinite Magnum Ammo|16094512+001B
+cheat=Infinite Uzi Ammo|1609451E+0128
+cheat=Infinite Health (The Caves)|10245F7A+03E8
+cheat=Infinite Health (City of Vicabama)|1023A5FE+03E8
+cheat=Infinite Health (Lost Valley)|1022DFA2+03E8
+cheat=Infinite Health (Tomb of Qualopec)|1025DE42+03E8
+cheat=Infinite Health (St. Francis Folly)|1023C91A+03E8
+cheat=Infinite Health (Colosseum)|1024426A+03E8
+cheat=Infinite Health (Palace Midas)|1022210E+03E8
+cheat=Infinite Large Medi Pacs|160622D0+0004
+cheat=Infinite Health (The Cistern)|1021BBC2+03E8
+cheat=Infinite Health (Tomb of Tihocan)|10215462+03E8
+cheat=Infinite Health (City of Khamoon)|1022D2A6+03E8
+cheat=Infinite Health (Obelisk of Khamoon)|102262F2+03E8
+cheat=Infinite Health (Sanctuary of The Scion)|102356DA+03E8
+cheat=Infinite Health (Natla Mines)|10225942+03E8
+cheat=Infinite Health (Atlantis)|1022D54A+03E8
+cheat=Infinite Health (The Great Pyramid)|1022AB1E+03E8
+
+[GAME]
+title=Tunnel B1 (USA)
+serials=T-8144H
+cheat=Machine Gun Always at Single Fire|36058BBA+0001
+cheat=Machine Gun Always at Double Fire|36058BBA+0002
+cheat=Machine Gun Always at Triple Fire|36058BBA+0003
+cheat=Enable 1st Primary|36058BBF+0001
+cheat=Enable 2nd Primary|36058BBE+0001
+cheat=Enable 3rd Primary|36058BBD+0001
+cheat=Enable 4th Primary|36058BBC+0001
+cheat=Enable 5th Primary|36058BBB+0001
+cheat=Enable 1st Secondary|36058BC0+0001
+cheat=Enable 2nd Secondary|36058BC1+0001
+cheat=Enable 3rd Secondary|36058BC2+0001
+cheat=Enable 4th Secondary ???|36058BC3+0001
+cheat=Infinite Ammo 1st Secondary|36058BB4+0063
+cheat=Infinite Ammo 2nd Secondary|36058BB5+0063
+cheat=Infinite Ammo 3rd Secondary|36058BB6+0063
+cheat=Infinite Ammo 4th Secondary|36058BB7+0063
+cheat=Infinite Ammo 1st Primary|36058BB0+0063
+cheat=Infinite Ammo 2nd Primary|36058BB1+0063
+cheat=Infinite Ammo 3rd Primary|36058BB2+0063
+cheat=Infinite Ammo 4th Primary|36058BB3+0063
+
+[GAME]
+title=Ultimate Mortal Kombat 3 (USA)
+serials=T-9701H
+cheat=Infinite Time|160DB57A+0009+160FF978+0009
+cheat=Infinite Energy P1|160D19FC+00A6
+cheat=50% Energy P1|160D19FC+0053+D60D19FC+00A6
+cheat=75% Energy P1|160D19FC+007C+D60D19FC+00A6
+cheat=25% Energy P1|160D19FC+0029+D60D19FC+00A6
+cheat=Infinite Energy P2|160D20D8+00A6
+cheat=50% Energy P2|160D20D8+0053+D60D20D8+00A6
+cheat=75% Energy P2|160D20D8+007C+D60D20D8+00A6
+cheat=25% Energy P2|160D20D8+0029+D60D20D8+00A6
+cheat=Infinite Run P1|160FE3B8+0030
+cheat=P1 Can't Run|160FE3B8+0000
+cheat=Infinite Run P2|160D1A58+0030
+cheat=P2 Can't Run|160D1A58+0000
+cheat=Classic Sub-Zero Kombat Kode Enabled|160FE398+0001
+cheat=Ermac Kombat Kode Enabled|160D3364+0001
+cheat=Mileena Kombat Kode Enabled|160D3304+0001
+cheat='?' Is Activated (Press 'Up' at Kombat)|160D35EC+0002
+cheat=Free Play Is ON|160FE38C+0001
+cheat=Fatality Time Is OFF|160D33AC+0001
+cheat=1 Round Match Is ON|160D0FC8+0001
+cheat=1-Hit Death P1|160D19FC+0001+D60D19FC+00A6
+cheat=1-Hit Death P2|160D20D8+0001+D60D20D8+00A6
+cheat=No Energy P2|160D20D8+0000
+cheat=No Energy P1|160D19FC+0000
+cheat=No Throwing Kombat Kode Enabled|160D32A8+0001
+cheat=No Throwing Kombat Kode Disabled|160D32A4+0000
+cheat=Infinite Run Kombat Kode Enabled|160D330C+0001
+cheat=Infinite Run Kombat Kode Disabled|160D330C+0000
+
+[GAME]
+title=Virtua Cop (USA)
+serials=81015,81026,81606,MK-81015,MK-81026,MK-81606
+cheat=Infinite Health P1|16057912+0505
+cheat=Infinite Health P2|16057952+0505
+cheat=Machine Gun P1|1606A3AE+5DAC
+cheat=Machine Gun P2|1606A3FE+5DAC
+cheat=Infinite Bullets P1|1606A398+0006
+cheat=Infinite Bullets P2|1606A3E8+0006
+
+[GAME]
+title=Virtua Cop 2 (USA)
+serials=81043,81052,MK-81043,MK-81052
+cheat=Infinite Energy P1|1604DDA2+0909
+cheat=Infinite Energy P2|1604DDE6+0909
+cheat=Infinite Ammo P1|16052C38+0600
+cheat=Infinite Ammo P2|16052C89+0600
+cheat=P1 Always Has Normal Gun|16052C4A+0000+16052C4E+ABF4
+cheat=P1 Always Has Automatic Gun|16052C4A+0100+16052C4E+AC20
+cheat=P1 Always Has Rifle|16052C4A+0200+16052C4E+AEA8
+cheat=P1 Always Has Machine Gun|16052C4A+0300+16052C4E+ACF8
+cheat=P1 Always Has Shotgun|16052C4A+0400+16052C4E+B0FC
+cheat=P1 Always Has Magnum|16052C4E+0500+16052C4E+B094
+cheat=P2 Always Has Normal Gun|16052C9A+0000+16052C9E+ABF4
+cheat=P2 Always Has Automatic Gun|16052C9A+0100+16052C9E+AC20
+cheat=P2 Always Has Rifle|16052C9A+0200+16052C9E+AEA8
+cheat=P2 Always Has Machine Gun|16052C9A+0300+16052C9E+ACF8
+cheat=P2 Always Has Shotgun|16052C9A+0400+16052C9E+B0FC
+cheat=P2 Always Has Magnum|16052C9A+0500+16052C9E+B094
+cheat=Infinite Credits|1604DD1C+0109
+cheat=Gun Select Option Always On|36068639+0001
+cheat=Gun Select Option Always Off|36068639+0000
+cheat=Auto Re-Load Option Always On|3606863A+0001
+cheat=Auto Re-Load Option Always Off|3606863A+0000
+cheat=Always Play VC1 Mode|3606863B+0000
+cheat=Always Play VC2 Mode|3606863B+0001
+
+[GAME]
+title=Virtua Fighter (USA)
+serials=81005,MK-81005
+cheat=Enable Ranking Code|302FF229+0001
+cheat=New Options (Below Exit)|302FF22A+0001
+
+[GAME]
+title=Virtua Fighter 2 (USA)
+serials=81014,81606,MK-81014,MK-81606
+cheat=No Gravity|160E007A+0000
+cheat=Ultra Gravity|160E007A+FFFF
+cheat=P1 Always Pa Lau|360E000E+0000
+cheat=25% Energy P1|D60621B8+00A0+160621B8+0028
+cheat=50% Energy P1|D60621B8+00A0+160621B8+0050
+cheat=75% Energy P1|D60621B8+00A0+160621B8+0078
+cheat=No Energy P1|160621B8+0000
+cheat=1-Hit Death Energy P1|D60621B8+00A0+160621B8+0001
+
+[GAME]
+title=Virtua Fighter Kids (USA)
+serials=81049,MK-81049
+cheat=Infinite Health P1|16045974+00A0
+cheat=Infinite Health P2|16046A74+00A0
+cheat=P1 25% Health|D6045974+00A0+16045974+0028
+cheat=P1 50% Health|D6045974+00A0+16045974+0050
+cheat=P1 75% Health|D6045974+00A0+16045974+0078
+cheat=P1 No Health|16045974+0000
+cheat=1-Hit Death|D6045974+00A0+16045974+0001
+cheat=P2 25% Health|D6046A74+00A0+16046A74+0028
+cheat=P2 50% Health|D6046A74+00A0+16046A74+0050
+cheat=P2 75% Health|D6046A74+00A0+16046A74+0078
+cheat=P2 No Health|16046A74+0000
+cheat=P2 1-Hit Death|D6046A74+00A0+16046A74+0001
+
+[GAME]
+title=Virtua Fighter Remix (Europe)
+serials=MK81083-50
+cheat=25% Energy P1|D6092072+00A0+16092072+0028
+cheat=50% Energy P1|D6092072+00A0+16092072+0050
+cheat=75% Energy P1|D6092072+00A0+16092072+0078
+cheat=No Energy P1|D6092072+00A0+16092072+0000
+cheat=1-Hit Death P1|D6092072+00A0+16092072+0010
+
+[GAME]
+title=Virtua Racing (USA)
+serials=T-4801H
+cheat=Unlimited Time|16074EF0+03E7
+
+[GAME]
+title=Virtual Hydlide (USA)
+serials=T-14401H
+cheat=Infinite Life|16058D26+270F
+
+[GAME]
+title=WWF In Your House (USA)
+serials=T-8126H
+cheat=Infinite Health P1|16030DE0+0055+16030DE2+0055
+cheat=Infinite Health P2|16030E02+0055+16030E00+0055
+cheat=No Health P2|16030E00+0000+16030E02+0000
+cheat=Infinite Time|16015456+0009+16015454+0009
+cheat=Time Counts Down Extremely Fast|16015458+0000
+
+[GAME]
+title=WWF WrestleMania - The Arcade Game (USA)
+serials=T-8112H
+cheat=Infinite Energy P1|16043F5C+0078
+cheat=Infinite Energy P2|16043F64+0078
+cheat=Full|16043F62+0010
+cheat=Full|16043F6A+0010
+cheat=No|16043F62+0000
+cheat=No|16043F6A+0000
+cheat=25% Energy P1|D6043F5C+0078+16043F5C+001E
+cheat=50% Energy P1|D6043F5C+0078+16043F5C+003C
+cheat=75% Energy P1|D6043F5C+0078+16043F5C+005A
+cheat=No Energy P1|16043F5C+0000
+cheat=1-Hit Death P1|D6043F5C+0078+16043F5C+0001
+cheat=25% Energy P2|D6043F64+0078+16043F64+001E
+cheat=50% Energy P2|D6043F64+0078+16043F64+003C
+cheat=75% Energy P2|D6043F64+0078+16043F64+005A
+cheat=No Energy P2|16043F64+0000
+cheat=1-Hit Death P2|D6043F64+0078+16043F64+0001
+
+[GAME]
+title=Whizz (Europe)
+serials=T-9514H-50
+cheat=Infinite Time|1606176C+0063
+cheat=Infinite Energy|16088AC2+0026
+cheat=Infinite Lives|16088AB4+0064
+cheat=Infinite Red Pennant|16088AB6+0063
+
+[GAME]
+title=World Series Baseball (USA)
+serials=81109,MK-81109
+cheat=Unlimited Balls|1607ACF6+0000
+cheat=Unlimited Strikes|1607ACF4+0000
+
+[GAME]
+title=World Series Baseball 98 (USA)
+serials=81127,MK-81127
+cheat=Infinite Balls|1608426C+0000
+cheat=1 Ball And You Walk|D608426C+0000+1608426C+0003
+cheat=2 Balls And You Walk|D608426C+0000+1608426C+0002
+cheat=3 Balls And You Walk|D608426C+0000+1608426C+0001
+cheat=Infinite Strikes|16083782+0000
+cheat=1 Strike And You Are Out|D6083782+0000+16083782+0002
+cheat=2 Strikes And You Are Out|D6083782+0000+16083782+0001
+cheat=Infinite Outs|16083A88+0000
+cheat=1 Out And You Are Out|D6083A88+0000+16083A88+0002
+cheat=2 Outs And You Are Out|D6083A88+0000+16083A88+0002
+
+[GAME]
+title=World Series Baseball II (USA) (2S)
+serials=81113,MK-81113
+cheat=Home Team Wins|160F419A+0032+102F001E+0032
+cheat=Away Team Wins|160F41BA+0032+102F003E+0032
+
+[GAME]
+title=X-Men - Children of the Atom (USA)
+serials=T-8108H
+cheat=Infinite Energy P1|160E4190+008F
+cheat=Infinite Energy P2|160E4590+008F
+cheat=Super Bar Always Powered At Level 3 P1|160E4194+008E
+cheat=Super Bar Always Powered At Level 3 P2|160E4594+008E
+cheat=Infinite Time|160E4808+960F
+cheat=No Super Bar P1|160E4194+008E
+cheat=No Super Bar P2|160E4594+008E
+cheat=25% Energy P1|D60E4190+008F+160E4190+0023
+cheat=50% Energy P1|D60E4190+008F+160E4190+0047
+cheat=75% Energy P1|D60E4190+008F+160E4190+006B
+cheat=No Energy P1|160E4190+0000
+cheat=1-Hit Death Energy P1|D60E4190+008F+160E4190+0001
+cheat=25% Energy P2|D60E4590+008F+160E4590+0023
+cheat=50% Energy P2|D60E4590+008F+160E4590+0047
+cheat=75% Energy P2|D60E4590+008F+160E4590+006B
+cheat=No Energy P2|160E4590+0000
+cheat=1-Hit Death P2|D60E4590+008F+160E4590+0001
+

@@ -50,6 +50,84 @@ bool ParseHex(std::string_view s, uint32 &out) {
     return true;
 }
 
+bool ParseAddrValPair(std::string_view addrStr, std::string_view valStr, sys::CheatCode &out) {
+    if (addrStr.empty() || valStr.empty()) {
+        return false;
+    }
+
+    uint32 rawAddr = 0;
+    uint32 value = 0;
+    if (!ParseHex(addrStr, rawAddr) || !ParseHex(valStr, value)) {
+        return false;
+    }
+
+    // Strip optional "0x" prefix to check the hex digit count.
+    if (addrStr.size() >= 2 && addrStr[0] == '0' && (addrStr[1] == 'x' || addrStr[1] == 'X')) {
+        addrStr.remove_prefix(2);
+    }
+    if (valStr.size() >= 2 && valStr[0] == '0' && (valStr[1] == 'x' || valStr[1] == 'X')) {
+        valStr.remove_prefix(2);
+    }
+
+    // Saturn Action Replay 8-digit code prefixes:
+    //   1xxxxxxx YYYY -> 16-bit write to (addr & 0x0FFFFFFF)
+    //   3xxxxxxx 00YY ->  8-bit write to (addr & 0x0FFFFFFF)
+    //   Dxxxxxxx YYYY -> 16-bit conditional equal (execute next code if [addr] == YYYY)
+    //   Exxxxxxx YYYY -> 16-bit conditional not-equal (execute next code if [addr] != YYYY)
+    //   Fxxxxxxx / Bxxxxxxx -> Master/enable hook codes (not needed in emulator; skip)
+    //   0xxxxxxx / raw -> direct write; width inferred from value hex digits
+    if (addrStr.size() == 8) {
+        const uint8 type = static_cast<uint8>(rawAddr >> 28u);
+        const uint32 busAddr = rawAddr & 0x0FFFFFFFu;
+        switch (type) {
+        case 0x1:
+            out.address = busAddr;
+            out.value = value & 0xFFFFu;
+            out.width = sys::CheatWidth::Word;
+            out.op = sys::CheatOp::Write;
+            return true;
+        case 0x3:
+            out.address = busAddr;
+            out.value = value & 0xFFu;
+            out.width = sys::CheatWidth::Byte;
+            out.op = sys::CheatOp::Write;
+            return true;
+        case 0xD:
+            out.address = busAddr;
+            out.value = value & 0xFFFFu;
+            out.width = sys::CheatWidth::Word;
+            out.op = sys::CheatOp::CondEqual;
+            return true;
+        case 0xE:
+            out.address = busAddr;
+            out.value = value & 0xFFFFu;
+            out.width = sys::CheatWidth::Word;
+            out.op = sys::CheatOp::CondNotEqual;
+            return true;
+        case 0xF:
+        case 0xB:
+            // Master / enable code used only on physical Action Replay cartridges.
+            return false;
+        default: break;
+        }
+    }
+
+    sys::CheatWidth width;
+    if (valStr.size() <= 2) {
+        width = sys::CheatWidth::Byte;
+    } else if (valStr.size() <= 4) {
+        width = sys::CheatWidth::Word;
+    } else {
+        width = sys::CheatWidth::Long;
+    }
+
+    out.address = rawAddr;
+    out.value = value;
+    out.width = width;
+    out.op = sys::CheatOp::Write;
+    return true;
+}
+
 } // namespace
 
 bool CheatList::ParseLine(std::string_view line, sys::CheatCode &out) {
@@ -65,11 +143,11 @@ bool CheatList::ParseLine(std::string_view line, sys::CheatCode &out) {
         return false;
     }
 
-    // Find the boundary between address and value. Accept whitespace, ':' or '=' as separator.
+    // Find the boundary between address and value. Accept whitespace, ':', '=' or '+' as separator.
     size_t sep = std::string_view::npos;
     for (size_t i = 0; i < line.size(); ++i) {
         char c = line[i];
-        if (std::isspace(static_cast<unsigned char>(c)) || c == ':' || c == '=') {
+        if (std::isspace(static_cast<unsigned char>(c)) || c == ':' || c == '=' || c == '+') {
             sep = i;
             break;
         }
@@ -81,36 +159,65 @@ bool CheatList::ParseLine(std::string_view line, sys::CheatCode &out) {
     std::string_view addrStr = Trim(line.substr(0, sep));
     std::string_view valStr = Trim(line.substr(sep + 1));
     // Skip additional separator characters that may run together.
-    while (!valStr.empty() &&
-           (std::isspace(static_cast<unsigned char>(valStr.front())) || valStr.front() == ':' || valStr.front() == '=')) {
+    while (!valStr.empty() && (std::isspace(static_cast<unsigned char>(valStr.front())) || valStr.front() == ':' ||
+                               valStr.front() == '=' || valStr.front() == '+')) {
         valStr.remove_prefix(1);
     }
-    if (addrStr.empty() || valStr.empty()) {
-        return false;
+
+    return ParseAddrValPair(addrStr, valStr, out);
+}
+
+bool CheatList::ParseCodes(std::string_view text, std::vector<sys::CheatCode> &out) {
+    const size_t initialSize = out.size();
+
+    size_t lineStart = 0;
+    while (lineStart <= text.size()) {
+        size_t lineEnd = text.find('\n', lineStart);
+        if (lineEnd == std::string_view::npos) {
+            lineEnd = text.size();
+        }
+        std::string_view line = text.substr(lineStart, lineEnd - lineStart);
+        lineStart = lineEnd + 1;
+
+        if (auto hash = line.find('#'); hash != std::string_view::npos) {
+            line = line.substr(0, hash);
+        }
+        if (auto semi = line.find(';'); semi != std::string_view::npos) {
+            line = line.substr(0, semi);
+        }
+        line = Trim(line);
+        if (line.empty()) {
+            continue;
+        }
+
+        // Tokenize on whitespace, '+', ':', '=' to support both single-line
+        // "ADDR VAL" and RetroArch "ADDR1+VAL1+ADDR2+VAL2" strings.
+        std::vector<std::string_view> tokens;
+        size_t pos = 0;
+        while (pos < line.size()) {
+            while (pos < line.size() && (std::isspace(static_cast<unsigned char>(line[pos])) || line[pos] == '+' ||
+                                         line[pos] == ':' || line[pos] == '=')) {
+                ++pos;
+            }
+            const size_t tokStart = pos;
+            while (pos < line.size() && !std::isspace(static_cast<unsigned char>(line[pos])) && line[pos] != '+' &&
+                   line[pos] != ':' && line[pos] != '=') {
+                ++pos;
+            }
+            if (pos > tokStart) {
+                tokens.push_back(line.substr(tokStart, pos - tokStart));
+            }
+        }
+
+        for (size_t i = 0; i + 1 < tokens.size(); i += 2) {
+            sys::CheatCode code{};
+            if (ParseAddrValPair(tokens[i], tokens[i + 1], code)) {
+                out.push_back(code);
+            }
+        }
     }
 
-    uint32 address = 0;
-    uint32 value = 0;
-    if (!ParseHex(addrStr, address)) {
-        return false;
-    }
-    if (!ParseHex(valStr, value)) {
-        return false;
-    }
-
-    sys::CheatWidth width;
-    if (valStr.size() <= 2) {
-        width = sys::CheatWidth::Byte;
-    } else if (valStr.size() <= 4) {
-        width = sys::CheatWidth::Word;
-    } else {
-        width = sys::CheatWidth::Long;
-    }
-
-    out.address = address;
-    out.value = value;
-    out.width = width;
-    return true;
+    return out.size() > initialSize;
 }
 
 bool CheatList::AddFromText(std::string name, std::string text, bool enabled) {
@@ -119,16 +226,7 @@ bool CheatList::AddFromText(std::string name, std::string text, bool enabled) {
     entry.rawText = text;
     entry.enabled = enabled;
 
-    std::stringstream ss(text);
-    std::string line;
-    while (std::getline(ss, line)) {
-        sys::CheatCode code{};
-        if (CheatList::ParseLine(line, code)) {
-            entry.codes.push_back(code);
-        }
-    }
-
-    if (entry.codes.empty()) {
+    if (!CheatList::ParseCodes(text, entry.codes)) {
         return false;
     }
     m_entries.push_back(std::move(entry));

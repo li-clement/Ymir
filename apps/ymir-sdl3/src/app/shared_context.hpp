@@ -39,6 +39,7 @@
 #include <blockingconcurrentqueue.h>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -725,6 +726,7 @@ struct SharedContext {
         std::filesystem::path loadedDiscImagePath;
         std::filesystem::path loadedDiscDrivePath;
         std::deque<std::filesystem::path> recentDiscs;
+        std::atomic<uint64> discChangeCounter{0};
     } state;
 
     struct Tracers {

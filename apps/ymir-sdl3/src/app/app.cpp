@@ -3445,6 +3445,7 @@ void App::RunEmulator() {
         m_saveStateService.CheckDebuggerStateDirty();
         m_persistenceService.DoPendingPersistences();
         m_discordRPCService.Poll();
+        m_windowManagerService.CheatManagerWindow().SyncWithLoadedDisc();
     }
 
 end_loop:; // the semicolon is not a typo!
@@ -3585,6 +3586,7 @@ void App::EmulatorThread() {
                     m_saveStateService.LoadDebuggerState();
                     m_context.state.loadedDiscImagePath.clear();
                     m_context.state.loadedDiscDrivePath = path;
+                    m_context.state.discChangeCounter.fetch_add(1, std::memory_order_release);
                     auto iplLoadResult = m_romService.LoadIPLROM();
                     if (!iplLoadResult.succeeded) {
                         m_windowManagerService.OpenSimpleErrorModal(
@@ -3600,6 +3602,7 @@ void App::EmulatorThread() {
                 m_context.saturn.instance->EjectDisc();
                 m_context.state.loadedDiscImagePath.clear();
                 m_context.state.loadedDiscDrivePath.clear();
+                m_context.state.discChangeCounter.fetch_add(1, std::memory_order_release);
                 if (settings.system.internalBackupRAMPerGame) {
                     m_context.EnqueueEvent(events::emu::LoadInternalBackupMemory());
                 }

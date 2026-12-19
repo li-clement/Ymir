@@ -2,13 +2,22 @@
 
 #include <app/events/emu_event_factory.hpp>
 #include <app/imgui_data.hpp>
+#include <app/profile.hpp>
 
+#include <ymir/media/cd_interface.hpp>
 #include <ymir/sys/saturn.hpp>
+#include <ymir/util/string.hpp>
 
+#include <SDL3/SDL_misc.h>
+#include <fmt/format.h>
+#include <fmt/std.h>
 #include <imgui.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 
 using namespace ymir;
 
@@ -60,6 +69,16 @@ uint32 ParseHex(const char *s) {
         v = (v << 4) | d;
     }
     return v;
+}
+
+bool ContainsCaseInsensitive(std::string_view haystack, std::string_view needle) {
+    if (needle.empty()) {
+        return true;
+    }
+    auto it = std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(), [](char a, char b) {
+        return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+    });
+    return it != haystack.end();
 }
 
 sys::SearchWidth ToSearchWidth(int idx) {
@@ -115,8 +134,96 @@ CheatManagerWindow::CheatManagerWindow(SharedContext &context)
 
 void CheatManagerWindow::PrepareWindow() {
     const float displayScale = GetYmirImGuiData()->displayScale;
-    ImGui::SetNextWindowSizeConstraints(ImVec2(640.0f * displayScale, 480.0f * displayScale),
+    ImGui::SetNextWindowSizeConstraints(ImVec2(680.0f * displayScale, 520.0f * displayScale),
                                         ImVec2(FLT_MAX, FLT_MAX));
+}
+
+std::filesystem::path CheatManagerWindow::GetUserCheatsDir() const {
+    return m_context.profile.GetPath(ProfilePath::Root) / "cheats";
+}
+
+void CheatManagerWindow::EnsureDatabaseLoaded() {
+    if (!m_dbLoaded) {
+        m_cheatDB.Load(GetUserCheatsDir());
+        m_dbLoaded = true;
+    }
+}
+
+void CheatManagerWindow::ReloadDatabase() {
+    m_cheatDB.Load(GetUserCheatsDir());
+    m_dbLoaded = true;
+    SyncWithLoadedDisc(/*force=*/true);
+}
+
+void CheatManagerWindow::ApplyDatabaseGame(const CheatDBGame &game, bool announce) {
+    m_cheatList.Clear();
+    for (const auto &c : game.cheats) {
+        m_cheatList.AddFromText(c.name, c.code, /*enabled=*/false);
+    }
+    m_matchedGameTitle = game.title;
+    m_matchedSource = game.source;
+    m_dbStatusMsg.clear();
+    PushActiveCodes();
+
+    if (announce && m_cheatList.Count() > 0) {
+        m_context.DisplayMessage(fmt::format("Cheats matched: {} ({} cheat{})", game.title, m_cheatList.Count(),
+                                             m_cheatList.Count() == 1 ? "" : "s"));
+    }
+}
+
+void CheatManagerWindow::SyncWithLoadedDisc(bool force) {
+    if (m_context.saturn.instance == nullptr) {
+        return;
+    }
+
+    const uint64 counter = m_context.state.discChangeCounter.load(std::memory_order_acquire);
+    if (!force && m_dbLoaded && counter == m_lastDiscChangeCounter) {
+        return;
+    }
+
+    EnsureDatabaseLoaded();
+    m_lastDiscChangeCounter = counter;
+
+    std::string productNumber;
+    std::string gameTitle;
+    std::string discStem;
+    bool hasDisc = false;
+    {
+        std::unique_lock lock{m_context.locks.disc};
+        const auto &cdif = m_context.saturn.GetCDInterface();
+        hasDisc = cdif.HasDisc();
+        if (hasDisc) {
+            const auto &header = cdif.GetDiscHeader();
+            if (header.IsValid()) {
+                productNumber = util::TrimWhitespace(header.productNumber);
+                gameTitle = util::TrimWhitespace(util::TranslateSaturnString(header.gameTitle));
+            }
+        }
+        if (!m_context.state.loadedDiscImagePath.empty()) {
+            discStem = m_context.state.loadedDiscImagePath.stem().string();
+        }
+    }
+
+    m_hasDisc = hasDisc;
+    m_currentProductNumber = productNumber;
+    m_currentGameTitle = gameTitle;
+    m_matchedGameTitle.clear();
+    m_matchedSource.clear();
+    m_dbStatusMsg.clear();
+    m_search.Reset();
+
+    if (!hasDisc) {
+        m_cheatList.Clear();
+        PushActiveCodes();
+        return;
+    }
+
+    if (const CheatDBGame *match = m_cheatDB.FindGame(productNumber, gameTitle, discStem)) {
+        ApplyDatabaseGame(*match, /*announce=*/!force);
+    } else {
+        m_cheatList.Clear();
+        PushActiveCodes();
+    }
 }
 
 void CheatManagerWindow::PushActiveCodes() {
@@ -129,14 +236,154 @@ void CheatManagerWindow::DrawContents() {
         return;
     }
 
-    if (ImGui::CollapsingHeader("Memory searcher", ImGuiTreeNodeFlags_DefaultOpen)) {
-        DrawSearchSection();
-    }
+    SyncWithLoadedDisc();
+    DrawDatabaseSection();
+    ImGui::Separator();
+
     if (ImGui::CollapsingHeader("Active cheats", ImGuiTreeNodeFlags_DefaultOpen)) {
         DrawCheatList();
     }
+    if (ImGui::CollapsingHeader("Memory searcher")) {
+        DrawSearchSection();
+    }
     if (ImGui::CollapsingHeader("Add cheat manually")) {
         DrawAddSection();
+    }
+}
+
+void CheatManagerWindow::DrawDatabaseSection() {
+    const float displayScale = GetYmirImGuiData()->displayScale;
+
+    // Current game identity
+    if (!m_hasDisc) {
+        ImGui::TextDisabled("Disc: No disc loaded");
+    } else {
+        if (!m_currentProductNumber.empty() && !m_currentGameTitle.empty()) {
+            ImGui::Text("Disc: [%s] %s", m_currentProductNumber.c_str(), m_currentGameTitle.c_str());
+        } else if (!m_currentProductNumber.empty()) {
+            ImGui::Text("Disc: [%s]", m_currentProductNumber.c_str());
+        } else if (!m_currentGameTitle.empty()) {
+            ImGui::Text("Disc: %s", m_currentGameTitle.c_str());
+        } else {
+            ImGui::TextDisabled("Disc: Unknown Saturn disc");
+        }
+    }
+
+    // Match status
+    if (!m_matchedGameTitle.empty()) {
+        ImGui::TextColored(ImVec4(0.45f, 0.9f, 0.55f, 1.0f), "Matched: %s (%s)", m_matchedGameTitle.c_str(),
+                           m_matchedSource.c_str());
+    } else if (m_hasDisc) {
+        ImGui::TextDisabled("No automatic match in database (%zu games / %zu cheats available)",
+                            m_cheatDB.GameCount(), m_cheatDB.TotalCheatCount());
+    } else {
+        ImGui::TextDisabled("Database ready: %zu games, %zu cheats", m_cheatDB.GameCount(),
+                            m_cheatDB.TotalCheatCount());
+    }
+
+    // Action bar
+    if (ImGui::SmallButton("Browse database...")) {
+        ImGui::OpenPopup("CheatDBBrowser");
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Reload DB")) {
+        ReloadDatabase();
+        m_dbStatusMsg = "Database reloaded.";
+    }
+    ImGui::SameLine();
+    const bool canSave = m_cheatList.Count() > 0;
+    if (!canSave) {
+        ImGui::BeginDisabled();
+    }
+    if (ImGui::SmallButton("Save to .cht")) {
+        std::filesystem::path savedPath;
+        const std::string key = !m_currentProductNumber.empty() ? m_currentProductNumber : m_currentGameTitle;
+        if (CheatDatabase::SaveUserCheatFile(GetUserCheatsDir(), key, m_cheatList, &savedPath)) {
+            m_dbStatusMsg = fmt::format("Saved to {}", savedPath.filename());
+            m_cheatDB.Load(GetUserCheatsDir());
+        } else {
+            m_dbStatusMsg = "Failed to save .cht file.";
+        }
+    }
+    if (!canSave) {
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Open cheats folder")) {
+        const auto dir = GetUserCheatsDir();
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        SDL_OpenURL(fmt::format("file:///{}", dir).c_str());
+    }
+
+    if (!m_dbStatusMsg.empty()) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", m_dbStatusMsg.c_str());
+    }
+
+    // Searchable database browser popup
+    ImGui::SetNextWindowSize(ImVec2(560.0f * displayScale, 420.0f * displayScale), ImGuiCond_Appearing);
+    if (ImGui::BeginPopup("CheatDBBrowser")) {
+        ImGui::TextUnformatted("Select a game from the cheats database");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##db_search", "Filter by title or serial (e.g. Dracula, T-9527G, MK-81009)...",
+                                 m_dbSearchQuery.data(), m_dbSearchQuery.size());
+
+        const std::string_view query{m_dbSearchQuery.data()};
+        if (ImGui::BeginTable("cheat_db_games", 3,
+                              ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY |
+                                  ImGuiTableFlags_SizingStretchProp,
+                              ImVec2(0, 320.0f * displayScale))) {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableSetupColumn("Game", ImGuiTableColumnFlags_WidthStretch, 2.2f);
+            ImGui::TableSetupColumn("Serial(s)", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+            ImGui::TableSetupColumn("Cheats", ImGuiTableColumnFlags_WidthFixed, 55.0f * displayScale);
+            ImGui::TableHeadersRow();
+
+            const auto &games = m_cheatDB.Games();
+            for (size_t i = 0; i < games.size(); ++i) {
+                const auto &g = games[i];
+                bool match = query.empty() || ContainsCaseInsensitive(g.title, query);
+                if (!match) {
+                    for (const auto &s : g.serials) {
+                        if (ContainsCaseInsensitive(s, query)) {
+                            match = true;
+                            break;
+                        }
+                    }
+                }
+                if (!match) {
+                    continue;
+                }
+
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::TableNextRow();
+
+                ImGui::TableNextColumn();
+                if (ImGui::Selectable(g.title.c_str(), false, ImGuiSelectableFlags_SpanAllColumns)) {
+                    ApplyDatabaseGame(g, /*announce=*/false);
+                    ImGui::CloseCurrentPopup();
+                }
+
+                ImGui::TableNextColumn();
+                if (!g.serials.empty()) {
+                    std::string serialSummary = g.serials[0];
+                    if (g.serials.size() > 1) {
+                        serialSummary += fmt::format(" (+{})", g.serials.size() - 1);
+                    }
+                    ImGui::TextDisabled("%s", serialSummary.c_str());
+                } else {
+                    ImGui::TextDisabled("-");
+                }
+
+                ImGui::TableNextColumn();
+                ImGui::Text("%zu", g.cheats.size());
+
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
+        }
+        ImGui::EndPopup();
     }
 }
 
@@ -287,6 +534,7 @@ void CheatManagerWindow::DrawSearchSection() {
 }
 
 void CheatManagerWindow::DrawCheatList() {
+    const float displayScale = GetYmirImGuiData()->displayScale;
     bool master = m_cheatList.MasterEnabled();
     if (ImGui::Checkbox("Master enable", &master)) {
         m_cheatList.SetMasterEnabled(master);
@@ -311,21 +559,34 @@ void CheatManagerWindow::DrawCheatList() {
     bool listChanged = false;
 
     if (entries.empty()) {
-        ImGui::TextDisabled("No cheats. Use the searcher above or add manually below.");
+        ImGui::TextDisabled("No cheats loaded. Browse the database above, use the searcher, or add manually below.");
         return;
     }
 
-    const float displayScale = GetYmirImGuiData()->displayScale;
+    ImGui::SetNextItemWidth(220.0f * displayScale);
+    ImGui::InputTextWithHint("##cheat_filter", "Filter cheats...", m_cheatFilter.data(), m_cheatFilter.size());
+    const std::string_view filter{m_cheatFilter.data()};
+
+    const float tableHeight = std::min(260.0f, std::max(100.0f, static_cast<float>(entries.size()) * 26.0f + 30.0f)) *
+                              displayScale;
     if (ImGui::BeginTable("cheat_list", 4,
-                          ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_SizingStretchProp)) {
+                          ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY |
+                              ImGuiTableFlags_SizingStretchProp,
+                          ImVec2(0, tableHeight))) {
+        ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed, 32.0f * displayScale);
-        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-        ImGui::TableSetupColumn("Codes", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.3f);
+        ImGui::TableSetupColumn("Codes", ImGuiTableColumnFlags_WidthStretch, 1.7f);
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 70.0f * displayScale);
         ImGui::TableHeadersRow();
 
         for (size_t i = 0; i < entries.size(); ++i) {
             auto &entry = entries[i];
+            if (!filter.empty() && !ContainsCaseInsensitive(entry.name, filter) &&
+                !ContainsCaseInsensitive(entry.rawText, filter)) {
+                continue;
+            }
+
             ImGui::PushID(static_cast<int>(i));
             ImGui::TableNextRow();
 
@@ -339,8 +600,16 @@ void CheatManagerWindow::DrawCheatList() {
 
             ImGui::TableNextColumn();
             for (const auto &c : entry.codes) {
-                ImGui::Text("%08X = %0*X  [%s]", c.address, DigitsForCheatWidth(c.width), c.value,
-                            CheatWidthName(c.width));
+                if (c.op == sys::CheatOp::CondEqual) {
+                    ImGui::Text("IF [%08X] == %0*X  [%s]", c.address, DigitsForCheatWidth(c.width), c.value,
+                                CheatWidthName(c.width));
+                } else if (c.op == sys::CheatOp::CondNotEqual) {
+                    ImGui::Text("IF [%08X] != %0*X  [%s]", c.address, DigitsForCheatWidth(c.width), c.value,
+                                CheatWidthName(c.width));
+                } else {
+                    ImGui::Text("%08X = %0*X  [%s]", c.address, DigitsForCheatWidth(c.width), c.value,
+                                CheatWidthName(c.width));
+                }
             }
 
             ImGui::TableNextColumn();
@@ -366,8 +635,8 @@ void CheatManagerWindow::DrawAddSection() {
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##name", "Name (e.g. Infinite Lives)", m_newName.data(), m_newName.size());
 
-    ImGui::TextDisabled("One code per line: ADDR VALUE (hex). Width inferred from value digits.");
-    ImGui::TextDisabled("Examples:  060FFFF8 0009    060FFFF8:09    060FFFF8 12345678");
+    ImGui::TextDisabled("Supports Action Replay (1605C942 270F / 3605C99F 0009 / D60xxxxx YYYY / '+') and raw hex.");
+    ImGui::TextDisabled("Examples:  1605C942 270F    1605C942+270F    060FFFF8:09    060FFFF8 12345678");
     const float displayScale = GetYmirImGuiData()->displayScale;
     ImGui::InputTextMultiline("##codes", m_newCode.data(), m_newCode.size(),
                               ImVec2(-1, 80.0f * displayScale));
@@ -383,8 +652,6 @@ void CheatManagerWindow::DrawAddSection() {
             m_lastError.clear();
             m_newName.fill('\0');
             m_newCode.fill('\0');
-            // Newly added entry is disabled, so the active list is unchanged
-            // — but push anyway in case master state matters. Cheap call.
             PushActiveCodes();
         }
     }

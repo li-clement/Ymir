@@ -154,6 +154,7 @@ bool DiscService::LoadDiscImage(std::filesystem::path path, bool showErrorModal)
     // Update currently loaded disc path
     m_context.state.loadedDiscImagePath = path;
     m_context.state.loadedDiscDrivePath.clear();
+    m_context.state.discChangeCounter.fetch_add(1, std::memory_order_release);
 
     // Add to recent games list
     if (auto it = std::find(m_context.state.recentDiscs.begin(), m_context.state.recentDiscs.end(), path);

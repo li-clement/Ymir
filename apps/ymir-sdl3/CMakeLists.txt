@@ -118,6 +118,8 @@ add_executable(ymir-sdl3
     src/app/ui/model/debug/sh2_watchpoints_manager.cpp
     src/app/ui/model/debug/sh2_watchpoints_manager.hpp
 
+    src/app/ui/state/cheat_database.cpp
+    src/app/ui/state/cheat_database.hpp
     src/app/ui/state/cheat_list_state.cpp
     src/app/ui/state/cheat_list_state.hpp
     src/app/ui/state/debug/memory_viewer_state.hpp
@@ -594,6 +596,8 @@ cmrc_add_resource_library(ymir-sdl3-rc
     res/embed/fonts/SplineSansMono-Bold.ttf
     res/embed/fonts/SplineSansMono-Medium.ttf
     res/embed/fonts/ZenDots-Regular.ttf
+
+    res/embed/cheats/saturn_cheats.txt
 
     res/embed/images/ymir.png
 )

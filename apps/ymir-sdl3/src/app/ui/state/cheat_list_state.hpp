@@ -82,9 +82,12 @@ public:
 
     // ---- Parsing ----
 
-    /// @brief Parses one line of raw cheat text. See CheatList::AddFromText
-    /// for syntax. Returns false on parse error.
+    /// @brief Parses one line of raw or Action Replay cheat text. Returns false on parse error or skipped master code.
     static bool ParseLine(std::string_view line, ymir::sys::CheatCode &out);
+
+    /// @brief Parses a multi-line or '+'-delimited Action Replay / raw cheat string into one or more CheatCodes.
+    /// @return `true` if at least one valid code was parsed.
+    static bool ParseCodes(std::string_view text, std::vector<ymir::sys::CheatCode> &out);
 
 private:
     std::vector<CheatEntry> m_entries;
