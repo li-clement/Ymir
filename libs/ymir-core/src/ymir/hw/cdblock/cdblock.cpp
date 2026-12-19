@@ -131,6 +131,7 @@ void CDBlock::Reset(bool hard) {
     m_packScan = {};
     m_mpegSystemEndReached = false;
     m_mpegInterruptMask = 0;
+    m_mpegVsyncCounter = 0;
     m_mpegConnection = 0xFFFF;
     m_mpegStream = 0;
     m_mpegDisplay = 0;
@@ -1157,12 +1158,19 @@ void CDBlock::ProcessDriveStatePlay() {
                             devlog::trace<grp::play>("Passed filter; output disconnected - discarded");
                         } else {
                             assert(filter.passOutput < m_filters.size());
-                            // If this partition is connected to the MPEG decoder,
+                            // If this partition is connected to an active MPEG decoder,
                             // feed data directly to the decoder and skip partition
-                            // buffer insertion to avoid buffer exhaustion.
-                            if (m_mpegAuthStatus == 2 &&
+                            // buffer insertion to avoid buffer exhaustion. Once the
+                            // MPEG stream has ended (system-end 0xB9 or Ended status),
+                            // route subsequent sectors back to the partition buffer so
+                            // normal data reads (e.g. Track 1 after FMV) are not dropped.
+                            const bool mpegConsuming =
+                                m_mpegAuthStatus == 2 &&
                                 (filter.passOutput == m_mpegAudBufNum ||
-                                 filter.passOutput == m_mpegVidBufNum)) {
+                                 filter.passOutput == m_mpegVidBufNum) &&
+                                m_mpegCard.GetStatus() != mpeg::MPEGCardStatus::Ended &&
+                                !m_mpegSystemEndReached;
+                            if (mpegConsuming) {
                                 FeedMPEGStream(filter.passOutput, buffer);
                             } else {
                                 devlog::trace<grp::play>("Passed filter; sent to buffer partition {}",
@@ -1622,6 +1630,23 @@ void CDBlock::PumpMPEGInterrupts() {
     if (flags != mpeg::kMPEGCardInterruptNone) {
         m_HIRQ |= kHIRQ_MPST;
         UpdateInterrupts();
+    }
+}
+
+void CDBlock::TickMPEGVsync() {
+    if (m_mpegAuthStatus != 2) {
+        return;
+    }
+    ++m_mpegVsyncCounter;
+
+    // Switch-on-system-end (connection mode bit 0x02): once the decoder has
+    // finished draining after 0xB9 (MPEGCardStatus::Ended), release the
+    // connected partitions to match the hardware's automatic switch to the
+    // disconnected next-slot records.
+    if (m_mpegSystemEndReached && m_mpegCard.GetStatus() == mpeg::MPEGCardStatus::Ended &&
+        ((m_mpegAudCon & 0x02) != 0 || (m_mpegVidCon & 0x02) != 0)) {
+        m_mpegAudBufNum = 0xFF;
+        m_mpegVidBufNum = 0xFF;
     }
 }
 
@@ -3716,86 +3741,87 @@ void CDBlock::CmdAbortFile() {
 void CDBlock::CmdMpegGetStatus() {
     const auto mpegStatus = m_mpegCard.GetStatus();
 
-    // statusCode semantics:
-    //   0x00 = card present, MPEG subsystem idle (matches the real driver's
-    //          default and erings' cmdMpegStatusReturn which exposes the
-    //          raw CD status byte to the host).
-    //   0xFF = card removed. We only return 0xFF when the card was never
-    //          authenticated (m_mpegAuthStatus != 2). Returning 0xFF for
-    //          Stopped/Ended broke Lunar: it interprets 0xFF as "no card
-    //          present" and deadlocks re-issuing CmdPlayDisc for the same
-    //          Track 2 FAD range, never advancing to Track 1 / title.
-    //   0x09 = MPEG error.
+    // $90 MpegGetStatus response layout (see docs/cdblock/saturn_cdblock_mpeg.md):
+    //   RR[0] (CR1): CD status code (hi) | MPEG operation-status byte (lo)
+    //                bits 0-2 = video run state (1=stopped, 4=playing)
+    //                bits 4-6 = audio run state (0x10=stopped, 0x40=playing)
+    //   RR[1] (CR2): picture-info byte (hi) | audio-status byte (lo)
+    //   RR[2] (CR3): 16-bit video-status word
+    //                0x0001 decoding, 0x0002 displaying, 0x0004 paused,
+    //                0x0008 frozen, 0x0010 last picture shown, 0x0080 error,
+    //                0x0100 output ready, 0x0800 first picture shown,
+    //                0x1000 video buffer-partition empty
+    //   RR[3] (CR4): 16-bit operation-interval (VSYNC) counter word
     const bool mpegReady = (m_mpegAuthStatus == 2);
     uint8 statusCode = mpegReady ? 0x00 : 0xFF;
-    uint16 rr3 = 0;
-    // MPEG operation-status byte (RR0 low byte, per erings mpegStatusReturn):
-    //   bits 0-2 = video decoder state (1=Stopped, 4=Playing)
-    //   bits 4-6 = audio decoder state (1=Stopped, 4=Playing)
-    // The bit pattern 0x11 (vid=Stopped, aud=Stopped) is the "decoder
-    // reports idle" signal Lunar watches to leave its MPEG poll loop
-    // and proceed to Track 1 / title.
-    uint8 opStatus = 0x11;  // assume both decoders stopped
+    uint8 opStatus = 0x00;
+    uint16 audioStatus = 0x0000;
+    uint16 videoStatus = 0x0000;
+
     if (mpegReady) {
-        if (mpegStatus == mpeg::MPEGCardStatus::Playing &&
-            (m_mpegAudBufNum != 0xFF || m_mpegVidBufNum != 0xFF)) {
-            opStatus = 0x44;  // both playing
-        } else if (mpegStatus == mpeg::MPEGCardStatus::Playing) {
-            // Playing but partitions disconnected: treat as stopped.
-            opStatus = 0x11;
-        }
-    } else {
-        opStatus = 0x00;
-    }
-    if (!mpegReady) {
-        // Card physically absent: report statusCode=0xFF (matches the
-        // "no Movie Card inserted" hardware response).
-    } else {
+        const bool hasFrame = m_mpegCard.HasCurrentFrame();
+        const bool displayOn = m_mpegCard.IsDisplayEnabled();
         switch (mpegStatus) {
         case mpeg::MPEGCardStatus::Stopped:
-            // Card is present and idle. RR3 stays 0 -- the game may now
-            // safely issue MpegInit/MpegPlay/MpegSetConnection to start a
-            // new sequence (or move on to Track 1 data, which Lunar does
-            // after the FMV).
             opStatus = 0x11;
             break;
-        case mpeg::MPEGCardStatus::Playing:
-            rr3 |= 0x0001;  // video playing
-            opStatus = 0x44;
-            break;
-        case mpeg::MPEGCardStatus::Ended:
-            // Stream ended naturally (CD block finished Track 2). Report
-            // RR3=0x0000 (stopped/idle) once both partitions are
-            // disconnected by the game — Lunar expects this as the
-            // "decoder reports idle" signal that lets it issue a fresh
-            // $93 MpegInit and move on to Track 1 / title. While the
-            // partitions are still connected we keep RR3=0x0002
-            // (videoEnded) so games that poll the trailer for end-of-FMV
-            // see the natural end before the disconnect.
-            if (m_mpegAudBufNum == 0xFF && m_mpegVidBufNum == 0xFF) {
-                // Both partitions released: the layer can no longer
-                // produce output, so the decoder is effectively stopped.
-                opStatus = 0x11;
+        case mpeg::MPEGCardStatus::Playing: {
+            const bool audActive = (m_mpegAudBufNum != 0xFF);
+            const bool vidActive = (m_mpegVidBufNum != 0xFF);
+            opStatus = (audActive ? 0x40 : 0x10) | (vidActive ? 0x04 : 0x01);
+            if (audActive) {
+                audioStatus = 0x00C1; // decoding + L/R channel output
+            }
+            if (vidActive) {
+                videoStatus |= 0x0001; // decoding
             } else {
-                rr3 |= 0x0002;  // video ended, partitions still bound
-                opStatus = 0x11;  // video stopped, but ended just happened
+                videoStatus |= 0x1000; // video buffer-partition empty
+            }
+            if (m_mpegVidPaused) {
+                videoStatus |= 0x0004;
+            }
+            if (m_mpegVidFrozen) {
+                videoStatus |= 0x0008;
+            }
+            if (hasFrame) {
+                videoStatus |= 0x0100 | 0x0800; // output ready + first picture shown
+                if (displayOn) {
+                    videoStatus |= 0x0002; // displaying
+                }
+            }
+            break;
+        }
+        case mpeg::MPEGCardStatus::Ended:
+            opStatus = 0x11;
+            videoStatus |= 0x0010; // last picture shown
+            if (m_mpegVidBufNum == 0xFF) {
+                videoStatus |= 0x1000; // video buffer-partition empty
+            }
+            if (hasFrame) {
+                videoStatus |= 0x0100 | 0x0800;
+                if (displayOn) {
+                    videoStatus |= 0x0002;
+                }
             }
             break;
         case mpeg::MPEGCardStatus::Error:
             statusCode = 0x09;
+            opStatus = 0x11;
+            videoStatus = 0x0080;
             break;
         }
     }
 
     // Hot path: games poll $90 in tight loops (millions of times during FMV).
     // Must stay trace-level; info floods stdout and roughly halves speed.
-    devlog::trace<grp::cmd>("--> MPEG get status (mpegStatus={}, auth={}, rr3={:04X}, opStatus={:02X})",
-                            static_cast<int>(mpegStatus), m_mpegAuthStatus, rr3, opStatus);
+    devlog::trace<grp::cmd>(
+        "--> MPEG get status (mpegStatus={}, auth={}, opStatus={:02X}, vidStat={:04X}, vsync={:04X})",
+        static_cast<int>(mpegStatus), m_mpegAuthStatus, opStatus, videoStatus, m_mpegVsyncCounter);
 
     m_RR[0] = (statusCode << 8u) | opStatus;
-    m_RR[1] = 0;
-    m_RR[2] = 0;
-    m_RR[3] = rr3;
+    m_RR[1] = audioStatus;
+    m_RR[2] = videoStatus;
+    m_RR[3] = mpegReady ? m_mpegVsyncCounter : 0;
 
     SetInterrupt(kHIRQ_CMOK | kHIRQ_MPED | kHIRQ_MPCM | kHIRQ_MPST);
 }
@@ -3840,6 +3866,7 @@ void CDBlock::CmdMpegInit() {
     m_mpegCard.Reset();
     m_packScan = {};
     m_mpegSystemEndReached = false;
+    m_mpegVsyncCounter = 0;
     // MpegInit resets the display switch to off (matching erings mpegResetLatch
     // which stores dispOn=false). The game re-enables it with $A0 before the
     // next FMV starts.
@@ -3912,6 +3939,10 @@ void CDBlock::CmdMpegPlay() {
     // off during teardown; keeping the play-side default enabled is important
     // for titles such as Moon Cradle, whose first $A0 re-send can arrive only
     // after the first decoded picture is already available.
+    if (m_mpegCard.GetStatus() != mpeg::MPEGCardStatus::Playing) {
+        m_packScan = {};
+        m_mpegSystemEndReached = false;
+    }
     m_mpegCard.SetDisplayEnabled(true);
     m_mpegCard.StartPlayback();
     m_RR[0] = GetStatusCode() << 8u;

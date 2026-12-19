@@ -249,3 +249,48 @@ TEST_CASE("CD Block $A2/$A3/$A4 MpegSet{Border,Fade,VideoEffects} latch without 
     h.RunCommand(0xA400, 0x0F00, 0x0000, 0x0000);
     CHECK((h.HIRQ() & cdblock::kHIRQ_CMOK) != 0);
 }
+
+TEST_CASE("CD Block $90 MpegGetStatus reports video status in CR3 and VSYNC counter in CR4",
+          "[mpeg][movie-card][cdblock]") {
+    CDBlockHarness h;
+
+    h.RunCommand(0xE000, 0x0001);
+    h.RunCommand(0x9300);
+
+    // Counter starts at 0 after $93 MpegInit and increments once per TickMPEGVsync().
+    h.RunCommand(0x9000);
+    CHECK(h.RR(0) == 0x0011);
+    CHECK(h.RR(2) == 0x0000);
+    CHECK(h.RR(3) == 0x0000);
+
+    for (int i = 0; i < 256; ++i) {
+        h.cdb.TickMPEGVsync();
+    }
+    h.RunCommand(0x9000);
+    CHECK(h.RR(3) == 0x0100);
+
+    // During playback with a decoded frame, CR3 carries decoding/displaying/output-ready bits.
+    h.RunCommand(0x9500);
+    h.RunCommand(0x9A06, 0x0001, 0x0026, 0xC000);
+    h.cdb.GetMPEGCard().AppendStreamData(kTinyMpegProgramStream);
+    h.cdb.GetMPEGCard().RequestEndOfStream();
+    REQUIRE(h.cdb.GetMPEGCard().DecodeNextFrame());
+
+    h.RunCommand(0x9000);
+    CHECK(h.RR(0) == 0x0044);
+    CHECK((h.RR(2) & 0x0903) == 0x0903); // decoding | displaying | output ready | first picture shown
+
+    // After natural end, non-MPEG sectors read into the previously bound partition
+    // must be stored in the partition buffer rather than dropped by FeedMPEGStream.
+    std::vector<uint8> plainData(2048, 0x5A);
+    h.LoadMode1DiscImage(plainData);
+    h.cdb.GetMPEGCard().SignalEndOfStream();
+    h.RunCommand(0x3000, 0x0000, 0x0000, 0x0000); // CD device -> filter 0 -> partition 0
+    h.RunCommand(0x1080, 150, 0x0080, 1);         // Play 1 Mode-1 sector
+    for (int i = 0; i < 20; ++i) {
+        h.scheduler.Advance(cdblock::kDriveCyclesPlaying1x / 2);
+    }
+
+    h.RunCommand(0x5100, 0x0000, 0x0000, 0x0000); // GetSectorNumber(partition 0)
+    CHECK(h.RR(3) == 1);
+}

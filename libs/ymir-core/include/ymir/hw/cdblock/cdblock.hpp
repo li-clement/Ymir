@@ -59,6 +59,7 @@ public:
     // kHIRQ_MPST. Without this call, decoded frames never trigger the
     // interrupt and the game never advances its decode loop.
     void PumpMPEGInterrupts();
+    void TickMPEGVsync();
 
     mpeg::MPEGCard &GetMPEGCard() {
         return m_mpegCard;
@@ -195,6 +196,7 @@ private:
 
     mpeg::MPEGCard m_mpegCard;
     uint32 m_mpegInterruptMask = 0; // 24-bit MPEG interrupt cause mask
+    uint16 m_mpegVsyncCounter = 0;  // 16-bit operation-interval (VSYNC) counter reported in $90 CR4
     uint16 m_mpegConnection;
     uint16 m_mpegStream;
     uint16 m_mpegDisplay;

@@ -591,6 +591,7 @@ void Saturn::RunFrameImpl() {
         // report videoEnded=true and the game exits its MPEG polling loop.
         mpegCard.SignalEndOfStream();
     }
+    CDBlock.TickMPEGVsync();
     if (mpegStatus == ymir::mpeg::MPEGCardStatus::Playing ||
         mpegStatus == ymir::mpeg::MPEGCardStatus::Ended) {
         // Once truly ended, stop decoding further frames (preserves the
